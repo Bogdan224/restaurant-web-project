@@ -1,0 +1,78 @@
+
+const BASE_URL = '/api';
+
+async function request(url, options = {}) {
+    const response = await fetch(`${BASE_URL}${url}`, {
+        ...options,
+        headers: {
+            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+            ...options.headers,
+        },
+    });
+
+    const text = await response.text();
+
+    let data = null;
+
+    if (text) {
+        try {
+            data = JSON.parse(text);
+        } catch {
+            data = text;
+        }
+    }
+
+    if (!response.ok) {
+        const message =
+            typeof data === 'string'
+                ? data
+                : data?.message || `Request failed with status ${response.status}`;
+
+        throw new Error(message);
+    }
+
+    return data;
+}
+
+export const api = {
+    getTables() {
+        return request('/tables');
+    },
+
+    getTableRows(tableName, limit = 20, offset = 0) {
+        const params = new URLSearchParams({
+            limit: String(limit),
+            offset: String(offset),
+        });
+
+        return request(
+            `/tables/${encodeURIComponent(tableName)}/rows?${params}`
+        );
+    },
+
+    createTableRow(tableName, row) {
+        return request(`/tables/${encodeURIComponent(tableName)}/rows`, {
+            method: 'POST',
+            body: JSON.stringify(row),
+        });
+    },
+
+    updateTableRow(tableName, id, row) {
+        return request(
+            `/tables/${encodeURIComponent(tableName)}/rows/${id}`,
+            {
+                method: 'PUT',
+                body: JSON.stringify(row),
+            }
+        );
+    },
+
+    deleteTableRow(tableName, id) {
+        return request(
+            `/tables/${encodeURIComponent(tableName)}/rows/${id}`,
+            {
+                method: 'DELETE',
+            }
+        );
+    },
+};

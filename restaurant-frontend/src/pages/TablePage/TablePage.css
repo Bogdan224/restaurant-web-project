@@ -1,0 +1,72 @@
+.table-page {
+    width: 100%;
+}
+
+.table-page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.table-page-header h1 {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.table-page-header p {
+    margin: 0;
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.table-page-count {
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.table-page-message {
+    padding: 30px;
+    text-align: center;
+    color: #6b7280;
+}
+
+.table-page-error {
+    padding: 16px;
+    color: #dc2626;
+    background-color: #fef2f2;
+    border-radius: 8px;
+}
+
+.table-pagination {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 20px;
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.table-pagination-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.table-pagination-buttons button {
+    padding: 8px 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #374151;
+    cursor: pointer;
+}
+
+.table-pagination-buttons button:hover:not(:disabled) {
+    background-color: #f3f4f6;
+}
+
+.table-pagination-buttons button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

@@ -1,0 +1,108 @@
+
+.sidebar {
+    width: 260px;
+    min-width: 260px;
+    height: 100vh;
+    background-color: #ffffff;
+    border-right: 1px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+}
+
+.sidebar-logo {
+    height: 65px;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 18px;
+    font-weight: 700;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.sidebar-logo-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background-color: #2563eb;
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.sidebar-content {
+    padding: 16px 10px;
+    overflow-y: auto;
+}
+
+.sidebar-group {
+    margin-bottom: 8px;
+}
+
+.sidebar-group-header {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 600;
+    color: #374151;
+    cursor: pointer;
+    border-radius: 6px;
+}
+
+.sidebar-group-header:hover {
+    background-color: #f3f4f6;
+}
+
+.sidebar-chevron {
+    display: inline-block;
+    font-size: 22px;
+    transition: transform 0.2s;
+}
+
+.sidebar-chevron.expanded {
+    transform: rotate(90deg);
+}
+
+.sidebar-table-list {
+    list-style: none;
+    padding: 4px 0 4px 12px;
+    margin: 0;
+}
+
+.sidebar-table-item {
+    width: 100%;
+    text-align: left;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #4b5563;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.sidebar-table-item:hover {
+    background-color: #f3f4f6;
+}
+
+.sidebar-table-item.active {
+    background-color: #eff6ff;
+    color: #2563eb;
+    font-weight: 600;
+}
+
+.sidebar-message {
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.sidebar-error {
+    color: #dc2626;
+    font-size: 14px;
+    padding: 8px;
+}

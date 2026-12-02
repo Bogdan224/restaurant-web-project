@@ -1,0 +1,17 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background-color: #f5f6fa;
+  color: #252525;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
