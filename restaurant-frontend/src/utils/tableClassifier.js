@@ -1,4 +1,4 @@
-const isReferenceTable = (table) => {
+export const isReferenceTable = (table) => {
     const attributes = table.attributes;
 
     if (!Array.isArray(attributes) || attributes.length !== 2) {
@@ -20,9 +20,25 @@ const isReferenceTable = (table) => {
     return isIdValid && isNameValid;
 };
 
+const isAssociationTable = (table) => {
+    const attributes = table.attributes;
+
+    if (!Array.isArray(attributes)) {
+        return false;
+    }
+
+    const idAttribute = attributes[0];
+
+    const isIdValid =
+        idAttribute.attributeName?.toLowerCase() === 'id' &&
+        idAttribute.attributeType?.toLowerCase() === 'integer';
+
+    return !isIdValid;
+};
+
 export const classifyTables = (tables) => ({
-    referenceTables: tables.filter(isReferenceTable),
+    referenceTables: tables.filter((table) => isReferenceTable(table) || isAssociationTable(table)),
     regularTables: tables.filter(
-        (table) => !isReferenceTable(table)
+        (table) => !isReferenceTable(table) && !isAssociationTable(table)
     ),
 });

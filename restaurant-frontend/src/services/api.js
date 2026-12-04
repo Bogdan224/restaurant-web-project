@@ -1,4 +1,3 @@
-
 const BASE_URL = '/api';
 
 async function request(url, options = {}) {

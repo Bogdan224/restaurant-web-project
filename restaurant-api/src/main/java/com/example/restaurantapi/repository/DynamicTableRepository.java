@@ -1,5 +1,6 @@
 package com.example.restaurantapi.repository;
 
+import com.example.restaurantapi.dto.table.LinkedTable;
 import com.example.restaurantapi.dto.table.TableAttribute;
 import com.example.restaurantapi.dto.table.TableInfoResponse;
 import com.example.restaurantapi.dto.table.TableRowsResponse;
@@ -12,6 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Repository
@@ -28,16 +30,18 @@ public class DynamicTableRepository {
         String sql = "SELECT * FROM api.get_tables()";
 
         return namedParameterJdbcTemplate.query(sql, (resultSet, rowNum) -> {
+            String linkedTablesJson = resultSet.getString("linked_tables");
             String attributesJson = resultSet.getString("attributes");
 
             try {
-                List<TableAttribute> attributes = mapper.readValue(attributesJson, new TypeReference<>() {
-                });
+                List<LinkedTable> linkedTables = mapper.readValue(linkedTablesJson, new TypeReference<>() {});
+                List<TableAttribute> attributes = mapper.readValue(attributesJson, new TypeReference<>() {});
 
                 return new TableInfoResponse(
                         resultSet.getInt("table_id"),
                         resultSet.getString("table_name"),
                         resultSet.getString("table_description"),
+                        linkedTables,
                         attributes
                 );
             } catch (JacksonException e) {

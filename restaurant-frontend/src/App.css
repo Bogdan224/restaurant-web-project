@@ -4,6 +4,7 @@
 
 .app {
   display: flex;
+  flex-direction: column;
   min-height: 100vh;
 }
 
@@ -12,9 +13,4 @@
   min-width: 0;
   padding: 30px;
   overflow-x: auto;
-}
-
-.app-placeholder {
-  color: #6b7280;
-  font-size: 16px;
 }

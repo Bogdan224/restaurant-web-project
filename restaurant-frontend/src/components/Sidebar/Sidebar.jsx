@@ -1,26 +1,24 @@
-import { useEffect, useState } from 'react';
-import { api } from '../../services/api';
-import { classifyTables } from '../../utils/tableClassifier';
-import './Sidebar.css';
+import { useEffect, useState } from "react";
+import { api } from "../../services/api";
+import { classifyTables } from "../../utils/tableClassifier";
+import "./Sidebar.css";
 
-function Sidebar({ selectedTable, onSelectTable }) {
+function Sidebar({ selectedTable, onSelectTable, onNavigate }) {
     const [tables, setTables] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-
-    const [referencesExpanded, setReferencesExpanded] = useState(true);
-    const [tablesExpanded, setTablesExpanded] = useState(true);
+    const [error, setError] = useState("");
+    const [expandedMenu, setExpandedMenu] = useState(null);
 
     useEffect(() => {
         const loadTables = async () => {
             try {
                 setLoading(true);
-                setError('');
+                setError("");
 
                 const data = await api.getTables();
                 setTables(data);
             } catch (err) {
-                setError(err.message);
+                setError(err.message || "Failed to load tables");
             } finally {
                 setLoading(false);
             }
@@ -31,81 +29,173 @@ function Sidebar({ selectedTable, onSelectTable }) {
 
     const { referenceTables, regularTables } = classifyTables(tables);
 
-    const renderTableList = (items) => (
-        <ul className="sidebar-table-list">
-            {items.map((table) => (
-                <li key={table.tableId}>
+    const toggleMenu = (menuName) => {
+        setExpandedMenu((current) =>
+            current === menuName ? null : menuName
+        );
+    };
+
+    const navigateTo = (section, item = null) => {
+        setExpandedMenu(null);
+        onNavigate?.({ section, item });
+    };
+
+    const selectTable = (table) => {
+        setExpandedMenu(null);
+        onSelectTable(table);
+    };
+
+    const renderTableList = (tableList) => {
+        if (tableList.length === 0) {
+            return (
+                <div className="sidebar-empty">
+                    No tables available
+                </div>
+            );
+        }
+
+        return (
+            <ul className="sidebar-dropdown-list">
+                {tableList.map((table) => (
+                    <li key={table.tableId}>
+                        <button
+                            className={`sidebar-dropdown-item ${
+                                selectedTable?.tableName === table.tableName
+                                    ? "active"
+                                    : ""
+                            }`}
+                            onClick={() => selectTable(table)}
+                        >
+                            {table.tableDescription || table.tableName}
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        );
+    };
+
+    const renderDropdown = (menuName, items) => (
+        <ul className="sidebar-dropdown-list">
+            {items.map((item) => (
+                <li key={item.id}>
                     <button
-                        className={`sidebar-table-item ${
-                            selectedTable?.tableName === table.tableName
-                                ? 'active'
-                                : ''
-                        }`}
-                        onClick={() => onSelectTable(table)}
+                        className="sidebar-dropdown-item"
+                        onClick={() => navigateTo(menuName, item.id)}
                     >
-                        {table.tableName}
+                        {item.label}
                     </button>
                 </li>
             ))}
         </ul>
     );
 
-    const renderGroup = (
-        title,
-        items,
-        expanded,
-        setExpanded
-    ) => (
-        <section className="sidebar-group">
-            <button
-                className="sidebar-group-header"
-                onClick={() => setExpanded(!expanded)}
+    const renderMenuButton = (label, menuName) => (
+        <button
+            className={`sidebar-nav-button ${
+                expandedMenu === menuName ? "active" : ""
+            }`}
+            onClick={() => toggleMenu(menuName)}
+        >
+            <span>{label}</span>
+            <span
+                className={`sidebar-chevron ${
+                    expandedMenu === menuName ? "expanded" : ""
+                }`}
             >
-                <span>{title}</span>
-                <span className={`sidebar-chevron ${expanded ? 'expanded' : ''}`}>
-                    ›
-                </span>
-            </button>
-
-            {expanded && renderTableList(items)}
-        </section>
+                ›
+            </span>
+        </button>
     );
 
+    const helpItems = [
+        { id: "user-manual", label: "Руководство пользователя" },
+        { id: "about", label: "О программе" },
+    ];
+
+    const otherItems = [
+        { id: "settings", label: "Настройки" },
+        { id: "change-password", label: "Сменить пароль" },
+    ];
+
     return (
-        <aside className="sidebar">
+        <header className="sidebar">
             <div className="sidebar-logo">
-                <span className="sidebar-logo-icon">R</span>
-                <span>Restaurant</span>
+                <div className="sidebar-logo-icon">R</div>
+                <span>Ресторан</span>
             </div>
 
-            <div className="sidebar-content">
-                {loading && (
-                    <p className="sidebar-message">Loading tables...</p>
-                )}
+            <nav className="sidebar-content">
+                <button
+                    className="sidebar-nav-button"
+                    onClick={() => navigateTo("home")}
+                >
+                    Главная
+                </button>
 
-                {error && (
-                    <p className="sidebar-error">{error}</p>
-                )}
+                <div className="sidebar-group">
+                    {renderMenuButton("Справочники", "references")}
 
-                {!loading && !error && (
-                    <>
-                        {renderGroup(
-                            'Справочники',
-                            referenceTables,
-                            referencesExpanded,
-                            setReferencesExpanded
-                        )}
+                    {expandedMenu === "references" && (
+                        loading ? (
+                            <div className="sidebar-dropdown-message">
+                                Loading tables...
+                            </div>
+                        ) : error ? (
+                            <div className="sidebar-dropdown-error">
+                                {error}
+                            </div>
+                        ) : (
+                            renderTableList(referenceTables)
+                        )
+                    )}
+                </div>
 
-                        {renderGroup(
-                            'Таблицы',
-                            regularTables,
-                            tablesExpanded,
-                            setTablesExpanded
-                        )}
-                    </>
-                )}
-            </div>
-        </aside>
+                <div className="sidebar-group">
+                    {renderMenuButton("Таблицы", "tables")}
+
+                    {expandedMenu === "tables" && (
+                        loading ? (
+                            <div className="sidebar-dropdown-message">
+                                Loading tables...
+                            </div>
+                        ) : error ? (
+                            <div className="sidebar-dropdown-error">
+                                {error}
+                            </div>
+                        ) : (
+                            renderTableList(regularTables)
+                        )
+                    )}
+                </div>
+
+                <button
+                    className="sidebar-nav-button"
+                    onClick={() => navigateTo("documents")}>
+                    Документы
+                </button>
+
+                <div className="sidebar-group">
+                    {renderMenuButton("Справка", "help")}
+
+                    {expandedMenu === "help" &&
+                        renderDropdown("help", helpItems)}
+                </div>
+
+                <div className="sidebar-group">
+                    {renderMenuButton("Разное", "other")}
+
+                    {expandedMenu === "other" &&
+                        renderDropdown("other", otherItems)}
+                </div>
+
+                <button
+                    className="sidebar-nav-button"
+                    onClick={() => navigateTo("analytics")}
+                >
+                    Аналитика
+                </button>
+            </nav>
+        </header>
     );
 }
 
