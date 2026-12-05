@@ -6,7 +6,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 24px;
+    margin-bottom: 12px;
 }
 
 .table-page-header h1 {
@@ -43,30 +43,69 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-top: 20px;
+    margin-bottom: 10px;
     color: #6b7280;
     font-size: 14px;
 }
 
 .table-pagination-buttons {
     display: flex;
-    gap: 8px;
+    gap: 6px;
 }
 
 .table-pagination-buttons button {
-    padding: 8px 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
     border: 1px solid #d1d5db;
     border-radius: 6px;
     background-color: #ffffff;
     color: #374151;
     cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.table-pagination-buttons button .material-symbols-outlined {
+    font-size: 22px;
 }
 
 .table-pagination-buttons button:hover:not(:disabled) {
-    background-color: #f3f4f6;
+    background-color: #e9edf5;
+    color: #3158b8;
 }
 
 .table-pagination-buttons button:disabled {
-    opacity: 0.5;
+    opacity: 0.4;
     cursor: not-allowed;
+}
+
+.table-add-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background-color: #4169d8;
+    color: white;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.table-add-button .material-symbols-outlined {
+    font-size: 24px;
+}
+
+.table-add-button:hover {
+    background-color: #3458bd;
+}
+
+.table-add-button:focus-visible {
+    outline: 2px solid #4169d8;
+    outline-offset: 3px;
 }

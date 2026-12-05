@@ -1,11 +1,11 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../services/api';
-import { isReferenceTable } from '../../utils/tableClassifier';
 import DataTable from '../../components/DataTable/DataTable';
 import './TablePage.css';
+import {hasNameTable} from "../../utils/tableDisplayer.js";
+import RowEditor from '../../components/RowEditor/RowEditor';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const LOOKUP_PAGE_SIZE = 1000;
 
 function TablePage({ table, tables }) {
@@ -16,6 +16,12 @@ function TablePage({ table, tables }) {
     const [lookupMaps, setLookupMaps] = useState({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+
+    const [isEditorOpen, setIsEditorOpen] = useState(false);
+    const [editingRow, setEditingRow] = useState(null);
+    const [saving, setSaving] = useState(false);
+    const [editorError, setEditorError] = useState('');
+    const [refreshKey, setRefreshKey] = useState(0);
 
     // Load rows of the selected table
     useEffect(() => {
@@ -52,7 +58,71 @@ function TablePage({ table, tables }) {
         return () => {
             cancelled = true;
         };
-    }, [table.tableName, page]);
+    }, [table.tableName, page, refreshKey]);
+
+    const openCreateEditor = () => {
+        setEditingRow(null);
+        setEditorError('');
+        setIsEditorOpen(true);
+    };
+
+    const openEditEditor = (row) => {
+        setEditingRow(row);
+        setEditorError('');
+        setIsEditorOpen(true);
+    };
+
+    const closeEditor = () => {
+        if (saving) {
+            return;
+        }
+
+        setIsEditorOpen(false);
+        setEditingRow(null);
+        setEditorError('');
+    };
+
+    const handleSave = async (rowData) => {
+        setSaving(true);
+        setEditorError('');
+
+        try {
+            if (editingRow) {
+                await api.updateTableRow(
+                    table.tableName,
+                    editingRow.id,
+                    rowData
+                );
+            } else {
+                await api.createTableRow(table.tableName, rowData);
+            }
+
+            setIsEditorOpen(false);
+            setEditingRow(null);
+            setRefreshKey((previous) => previous + 1);
+        } catch (err) {
+            setEditorError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDelete = async (row) => {
+        const confirmed = window.confirm(
+            `Удалить запись с ID ${row.id}?`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        try {
+            await api.deleteTableRow(table.tableName, row.id);
+            setRefreshKey((previous) => previous + 1);
+        } catch (err) {
+            setError(err.message);
+        }
+    };
 
     // Load rows of referenced lookup tables
     useEffect(() => {
@@ -73,7 +143,7 @@ function TablePage({ table, tables }) {
 
                         if (
                             !linkedTableInfo ||
-                            !isReferenceTable(linkedTableInfo)
+                            !hasNameTable(linkedTableInfo)
                         ) {
                             return null;
                         }
@@ -160,11 +230,54 @@ function TablePage({ table, tables }) {
             <div className="table-page-header">
                 <div>
                     <h1>{table.tableDescription || table.tableName}</h1>
-                </div>
-
-                <span className="table-page-count">
-                    Total records: {totalCount}
+                    <span className="table-page-count">
+                    Всего записей: {totalCount}
                 </span>
+                </div>
+                <button
+                    type="button"
+                    className="table-add-button"
+                    onClick={openCreateEditor}
+                    title="Добавить запись"
+                    aria-label="Добавить запись"
+                >
+                    <span className="material-symbols-outlined">
+                        add
+                    </span>
+                </button>
+
+            </div>
+
+            <div className="table-pagination">
+                <span>
+                    Page {page + 1} of {totalPages}
+                </span>
+
+                <div className="table-pagination-buttons">
+                    <button
+                        type="button"
+                        disabled={page === 0}
+                        onClick={() => setPage((current) => current - 1)}
+                        title="Предыдущая страница"
+                        aria-label="Предыдущая страница"
+                    >
+                        <span className="material-symbols-outlined">
+                            chevron_left
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
+                        disabled={page >= totalPages - 1}
+                        onClick={() => setPage((current) => current + 1)}
+                        title="Следующая страница"
+                        aria-label="Следующая страница"
+                    >
+                        <span className="material-symbols-outlined">
+                            chevron_right
+                        </span>
+                    </button>
+                </div>
             </div>
 
             {loading ? (
@@ -180,34 +293,24 @@ function TablePage({ table, tables }) {
                     <DataTable
                         columns={table.attributes}
                         rows={displayRows}
+                        rawRows={rows}
+                        onEdit={openEditEditor}
+                        onDelete={handleDelete}
                     />
 
-                    <div className="table-pagination">
-                        <span>
-                            Page {page + 1} of {totalPages}
-                        </span>
 
-                        <div className="table-pagination-buttons">
-                            <button
-                                disabled={page === 0}
-                                onClick={() =>
-                                    setPage((current) => current - 1)
-                                }
-                            >
-                                Previous
-                            </button>
-
-                            <button
-                                disabled={page >= totalPages - 1}
-                                onClick={() =>
-                                    setPage((current) => current + 1)
-                                }
-                            >
-                                Next
-                            </button>
-                        </div>
-                    </div>
                 </>
+            )}
+            {isEditorOpen && (
+                <RowEditor
+                    columns={table.attributes}
+                    row={editingRow}
+                    lookupMaps={lookupMaps}
+                    onSave={handleSave}
+                    onCancel={closeEditor}
+                    saving={saving}
+                    error={editorError}
+                />
             )}
         </div>
     );

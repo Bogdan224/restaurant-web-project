@@ -45,3 +45,40 @@
     text-align: center;
     color: #9ca3af;
 }
+
+.data-table-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 6px;
+    min-width: 90px;
+}
+
+.data-table-icon-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #666;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.data-table-icon-button .material-symbols-outlined {
+    font-size: 21px;
+}
+
+.data-table-icon-button:hover {
+    background: #e9edf5;
+    color: #3158b8;
+}
+
+.data-table-icon-button:last-child:hover {
+    background: #ffebeb;
+    color: #c62828;
+}

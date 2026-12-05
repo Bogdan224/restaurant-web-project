@@ -1,0 +1,93 @@
+
+.row-editor-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    background: rgb(0 0 0 / 40%);
+}
+
+.row-editor {
+    width: 100%;
+    max-width: 520px;
+    max-height: 90vh;
+    overflow-y: auto;
+    padding: 24px;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 8px 30px rgb(0 0 0 / 15%);
+}
+
+.row-editor h2 {
+    margin: 0 0 24px;
+    font-size: 22px;
+}
+
+.row-editor-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.row-editor-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.row-editor-field input,
+.row-editor-field select {
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 10px;
+    border: 1px solid #d5d8e0;
+    border-radius: 6px;
+    background: #fff;
+    font-weight: 400;
+}
+
+.row-editor-field input:focus,
+.row-editor-field select:focus {
+    outline: 2px solid #a9bdf5;
+    border-color: #5279d9;
+}
+
+.row-editor-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.row-editor-actions button {
+    padding: 9px 16px;
+    border: 0;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.row-editor-actions button[type='button'] {
+    background: #e9ebf0;
+    color: #333;
+}
+
+.row-editor-actions button[type='submit'] {
+    background: #4169d8;
+    color: #fff;
+}
+
+.row-editor-actions button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.row-editor-error {
+    margin: 16px 0 0;
+    color: #c62828;
+    font-size: 14px;
+}

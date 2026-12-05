@@ -4,6 +4,8 @@ import com.example.restaurantapi.dto.table.LinkedTable;
 import com.example.restaurantapi.dto.table.TableAttribute;
 import com.example.restaurantapi.dto.table.TableInfoResponse;
 import com.example.restaurantapi.dto.table.TableRowsResponse;
+import jakarta.persistence.EntityNotFoundException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -13,16 +15,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.*;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Repository
-public class DynamicTableRepository {
+public class TableRepository {
     private static final ObjectMapper mapper = new ObjectMapper();
 
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
-    public DynamicTableRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
+    public TableRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
         this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
     }
 
@@ -34,8 +35,10 @@ public class DynamicTableRepository {
             String attributesJson = resultSet.getString("attributes");
 
             try {
-                List<LinkedTable> linkedTables = mapper.readValue(linkedTablesJson, new TypeReference<>() {});
-                List<TableAttribute> attributes = mapper.readValue(attributesJson, new TypeReference<>() {});
+                List<LinkedTable> linkedTables = mapper.readValue(linkedTablesJson, new TypeReference<>() {
+                });
+                List<TableAttribute> attributes = mapper.readValue(attributesJson, new TypeReference<>() {
+                });
 
                 return new TableInfoResponse(
                         resultSet.getInt("table_id"),
@@ -58,24 +61,45 @@ public class DynamicTableRepository {
                 .addValue("limit", limit)
                 .addValue("offset", offset);
 
-        return namedParameterJdbcTemplate.queryForObject(sql, params, (resultSet, rowNum) -> {
-            try {
-                JsonNode result = mapper.readTree(resultSet.getString("result"));
+        try {
 
-                List<Map<String, Object>> rows = mapper.convertValue(
-                        result.get("rows"),
-                        new TypeReference<>() {
-                        }
-                );
 
-                return new TableRowsResponse(
-                        result.get("totalCount").asLong(),
-                        rows
-                );
-            } catch (JacksonException e) {
-                throw new IllegalStateException("Failed to parse table rows response", e);
+            return namedParameterJdbcTemplate.queryForObject(sql, params, (resultSet, rowNum) -> {
+                try {
+                    JsonNode result = mapper.readTree(resultSet.getString("result"));
+
+                    List<Map<String, Object>> rows = mapper.convertValue(
+                            result.get("rows"),
+                            new TypeReference<>() {
+                            }
+                    );
+
+                    return new TableRowsResponse(
+                            result.get("totalCount").asLong(),
+                            rows
+                    );
+                } catch (JacksonException e) {
+                    throw new IllegalStateException("Failed to parse table rows response", e);
+                }
+            });
+        } catch (UncategorizedSQLException exception) {
+            var sqlException = exception.getSQLException();
+
+            if (sqlException == null) {
+                throw exception;
             }
-        });
+
+            String sqlState = sqlException.getSQLState();
+            String message = sqlException.getMessage();
+
+            if ("P0001".equals(sqlState)
+                    && message != null
+                    && message.contains("Table does not exist")) {
+                throw new EntityNotFoundException("Table does not exist");
+            }
+
+            throw exception;
+        }
     }
 
     public Map<String, Object> insertTableRow(String tableName, Map<String, Object> row) {

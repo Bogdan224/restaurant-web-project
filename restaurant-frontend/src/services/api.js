@@ -1,5 +1,7 @@
 const BASE_URL = '/api';
 
+const typeInfoCache = new Map();
+
 async function request(url, options = {}) {
     const response = await fetch(`${BASE_URL}${url}`, {
         ...options,
@@ -73,5 +75,17 @@ export const api = {
                 method: 'DELETE',
             }
         );
+    },
+
+    getDatabaseType(typeName) {
+        if (typeInfoCache.has(typeName)) {
+            return Promise.resolve(typeInfoCache.get(typeName));
+        }
+
+        return request(`/types/${encodeURIComponent(typeName)}`)
+            .then((typeInfo) => {
+                typeInfoCache.set(typeName, typeInfo);
+                return typeInfo;
+            });
     },
 };

@@ -2,7 +2,7 @@ package com.example.restaurantapi.service;
 
 import com.example.restaurantapi.dto.table.TableInfoResponse;
 import com.example.restaurantapi.dto.table.TableRowsResponse;
-import com.example.restaurantapi.repository.DynamicTableRepository;
+import com.example.restaurantapi.repository.TableRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,20 +11,20 @@ import java.util.Map;
 
 @Service
 public class TableService {
-    private final DynamicTableRepository dynamicTableRepository;
+    private final TableRepository tableRepository;
 
-    public TableService(DynamicTableRepository dynamicTableRepository) {
-        this.dynamicTableRepository = dynamicTableRepository;
+    public TableService(TableRepository tableRepository) {
+        this.tableRepository = tableRepository;
     }
 
     @Transactional(readOnly = true)
     public List<TableInfoResponse> getTables() {
-        return dynamicTableRepository.getTables();
+        return tableRepository.getTables();
     }
 
     @Transactional(readOnly = true)
     public TableRowsResponse getTableRows(String tableName, int limit, int offset) {
-        return dynamicTableRepository.getTableRows(tableName, limit, offset);
+        return tableRepository.getTableRows(tableName, limit, offset);
     }
 
     @Transactional
@@ -33,7 +33,7 @@ public class TableService {
             throw new IllegalArgumentException("Data must not be empty");
         }
 
-        return dynamicTableRepository.insertTableRow(tableName, row);
+        return tableRepository.insertTableRow(tableName, row);
     }
 
     @Transactional
@@ -42,11 +42,11 @@ public class TableService {
             throw new IllegalArgumentException("Data must not be empty");
         }
 
-        return dynamicTableRepository.updateTableRow(tableName, id, row);
+        return tableRepository.updateTableRow(tableName, id, row);
     }
 
     @Transactional
     public void deleteTableRow(String tableName, int id) {
-        dynamicTableRepository.deleteTableRow(tableName, id);
+        tableRepository.deleteTableRow(tableName, id);
     }
 }
