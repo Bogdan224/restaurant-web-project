@@ -1,14 +1,12 @@
 #!/bin/bash
 set -e
 
-echo "Restoring restaurant database..."
+echo "Restoring database $POSTGRES_DB..."
 
-pg_restore \
-    --exit-on-error \
-    --no-owner \
-    --no-privileges \
+psql \
+    --set ON_ERROR_STOP=1 \
     --username="$POSTGRES_USER" \
     --dbname="$POSTGRES_DB" \
-    /docker-entrypoint-initdb.d/restaurant_dump
+    --file=/docker-entrypoint-initdb.d/dump
 
 echo "Database restoration completed."

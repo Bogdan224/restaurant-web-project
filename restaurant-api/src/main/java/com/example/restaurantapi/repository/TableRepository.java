@@ -235,7 +235,6 @@ public class TableRepository {
         );
     }
 
-
     public TableRowsResponse getTableRows(
             String tableName,
             int limit,

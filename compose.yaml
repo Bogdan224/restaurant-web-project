@@ -12,7 +12,7 @@ services:
 
     volumes:
       - postgres_data:/var/lib/postgresql
-      - ./database/restaurant_dump:/docker-entrypoint-initdb.d/restaurant_dump:ro
+      - ./database/dump:/docker-entrypoint-initdb.d/dump:ro
       - ./database/restore.sh:/docker-entrypoint-initdb.d/10-restore.sh:ro
 
     healthcheck:
