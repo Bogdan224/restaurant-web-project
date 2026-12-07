@@ -1,4 +1,3 @@
-
 .row-editor-overlay {
     position: fixed;
     inset: 0;
@@ -13,31 +12,39 @@
 .row-editor {
     width: 100%;
     max-width: 520px;
+    min-width: 0;
     max-height: 90vh;
     overflow-y: auto;
-    padding: 24px;
+    overflow-x: hidden;
+    padding: 28px;
     border-radius: 12px;
     background: #fff;
     box-shadow: 0 8px 30px rgb(0 0 0 / 15%);
 }
 
-.row-editor h2 {
-    margin: 0 0 24px;
-    font-size: 22px;
+.row-editor form {
+    width: 100%;
+    min-width: 0;
 }
 
 .row-editor-fields {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 24px;
+    min-width: 0;
 }
 
 .row-editor-field {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 6px;
     font-size: 14px;
     font-weight: 600;
+}
+
+.row-editor h2 {
+    margin: 0 0 24px;
+    font-size: 22px;
 }
 
 .row-editor-field input,

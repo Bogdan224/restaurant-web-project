@@ -1,3 +1,4 @@
+
 services:
   db:
     image: postgres:18
@@ -32,9 +33,10 @@ services:
     restart: unless-stopped
 
     environment:
-      DB_URL: jdbc:postgresql://db:5432/restaurant
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      SERVER_PORT: ${SERVER_PORT}
 
     depends_on:
       db:

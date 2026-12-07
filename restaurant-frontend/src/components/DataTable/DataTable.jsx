@@ -1,5 +1,5 @@
 import './DataTable.css';
-import {getDisplayColumnName} from '../../utils/tableDisplayer.js';
+import { getDisplayColumnName } from '../../utils/tableDisplayer.js';
 
 function formatValue(value) {
     if (value === null || value === undefined) {
@@ -17,69 +17,144 @@ function formatValue(value) {
     return String(value);
 }
 
-function DataTable({columns, rows, rawRows, onEdit, onDelete}) {
-    if (!rows.length) {
-        return (
-            <div className="data-table-wrapper">
-                <p className="data-table-empty">Нет записей</p>
-            </div>
-        );
+function getRowKey(row, primaryKey, index) {
+    const keys = Array.isArray(primaryKey)
+        ? primaryKey
+        : [primaryKey];
+
+    const values = keys.map((key) => row[key]);
+
+    if (values.some((value) => value === null || value === undefined)) {
+        return index;
     }
 
+    return values.join(':');
+}
+
+function getCellValue(row, column) {
+    if (column.editorType === 'REFERENCE') {
+        return row[`${column.attributeName}_display`]
+            ?? row[column.attributeName];
+    }
+
+    return row[column.attributeName];
+}
+
+function DataTable({
+                       columns = [],
+                       rows = [],
+                       rawRows = [],
+                       primaryKey = 'id',
+                       sortConfig,
+                       onSort,
+                       onEdit,
+                       onDelete,
+                   }) {
     return (
         <div className="data-table-wrapper">
             <table className="data-table">
                 <thead>
                 <tr>
-                    {columns.map((column) => (
-                        <th key={column.attributeName}>
-                            {getDisplayColumnName(column.attributeName)}
-                        </th>
-                    ))}
+                    {columns.map((column) => {
+                        const columnName = column.attributeName;
+                        const isSorted =
+                            sortConfig?.columnName === columnName;
+
+                        const direction = isSorted
+                            ? sortConfig.direction
+                            : null;
+
+                        return (
+                            <th
+                                key={columnName}
+                                aria-sort={
+                                    direction === 'ASC'
+                                        ? 'ascending'
+                                        : direction === 'DESC'
+                                            ? 'descending'
+                                            : 'none'
+                                }
+                            >
+                                <button
+                                    type="button"
+                                    className={`data-table-sort-button ${isSorted ? 'active' : ''}`}
+                                    onClick={() => onSort(columnName)}
+                                    title="Сортировать по столбцу"
+                                >
+                                        <span>
+                                            {column.displayName ||
+                                                getDisplayColumnName(columnName)}
+                                        </span>
+
+                                    <span className="material-symbols-outlined data-table-sort-icon">
+                                            {!isSorted
+                                                ? 'unfold_more'
+                                                : direction === 'ASC'
+                                                    ? 'arrow_upward'
+                                                    : 'arrow_downward'}
+                                        </span>
+                                </button>
+                            </th>
+                        );
+                    })}
                     <th></th>
                 </tr>
                 </thead>
 
                 <tbody>
-                {rows.map((row, index) => {
-                    const originalRow = rawRows?.[index] ?? row;
+                {rows.length === 0 ? (
+                    <tr>
+                        <td
+                            colSpan={columns.length + 1}
+                            className="data-table-empty"
+                        >
+                            Нет записей
+                        </td>
+                    </tr>
+                ) : (
+                    rows.map((row, index) => {
+                        const originalRow = rawRows[index] ?? row;
+                        const rowId = getRowKey(row, primaryKey, index);
 
-                    return (
-                        <tr key={row.id ?? index}>
-                            {columns.map((column) => (
-                                <td key={column.attributeName}>
-                                    {formatValue(row[column.attributeName])}
+                        return (
+                            <tr key={rowId}>
+                                {columns.map((column) => (
+                                    <td key={column.attributeName}>
+                                        {formatValue(
+                                            getCellValue(row, column)
+                                        )}
+                                    </td>
+                                ))}
+
+                                <td className="data-table-actions">
+                                    <button
+                                        type="button"
+                                        className="data-table-icon-button"
+                                        onClick={() => onEdit(originalRow)}
+                                        title="Изменить"
+                                        aria-label="Изменить"
+                                    >
+                                            <span className="material-symbols-outlined">
+                                                edit
+                                            </span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="data-table-icon-button"
+                                        onClick={() => onDelete(originalRow)}
+                                        title="Удалить"
+                                        aria-label="Удалить"
+                                    >
+                                            <span className="material-symbols-outlined">
+                                                delete_outline
+                                            </span>
+                                    </button>
                                 </td>
-                            ))}
-
-                            <td className="data-table-actions">
-                                <button
-                                    type="button"
-                                    className="data-table-icon-button"
-                                    onClick={() => onEdit(originalRow)}
-                                    title="Изменить"
-                                    aria-label="Изменить"
-                                >
-                                    <span className="material-symbols-outlined">
-                                        edit
-                                    </span>
-                                </button>
-
-                                <button
-                                    type="button"
-                                    className="data-table-icon-button"
-                                    onClick={() => onDelete(originalRow)}
-                                    title="Удалить"
-                                    aria-label="Удалить"
-                                >
-                                    <span className="material-symbols-outlined">
-                                        delete_outline
-                                    </span>
-                                </button>
-                            </td>
-                        </tr>
-                    );
-                })}
+                            </tr>
+                        );
+                    })
+                )}
                 </tbody>
             </table>
         </div>

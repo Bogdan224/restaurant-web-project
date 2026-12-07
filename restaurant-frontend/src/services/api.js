@@ -40,11 +40,28 @@ export const api = {
         return request('/tables');
     },
 
-    getTableRows(tableName, limit = 20, offset = 0) {
+    getTableInfo(tableName) {
+        return request(
+            `/tables/${encodeURIComponent(tableName)}/info`
+        );
+    },
+
+    getTableRows(
+        tableName,
+        limit = 20,
+        offset = 0,
+        columnName = null,
+        direction = 'ASC'
+    ) {
         const params = new URLSearchParams({
             limit: String(limit),
             offset: String(offset),
         });
+
+        if (columnName) {
+            params.set('columnName', columnName);
+            params.set('direction', direction);
+        }
 
         return request(
             `/tables/${encodeURIComponent(tableName)}/rows?${params}`

@@ -82,3 +82,41 @@
     background: #ffebeb;
     color: #c62828;
 }
+
+.data-table-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.data-table-sort-button:hover {
+    color: #4a6cf7;
+}
+
+.data-table-sort-button.active {
+    color: #4a6cf7;
+}
+
+.data-table-sort-icon {
+    font-size: 18px;
+    line-height: 1;
+    opacity: 0.45;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.data-table-sort-button:hover .data-table-sort-icon,
+.data-table-sort-button.active .data-table-sort-icon {
+    opacity: 1;
+}
+
+.data-table th,
+.data-table th .data-table-sort-button,
+.data-table th .data-table-sort-button > span:first-child {
+    text-transform: uppercase;
+}

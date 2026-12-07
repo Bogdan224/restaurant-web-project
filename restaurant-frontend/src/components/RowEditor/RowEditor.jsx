@@ -2,322 +2,380 @@ import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import './RowEditor.css';
 
-const STANDARD_TYPES = new Set([
-    'int2', 'int4', 'int8',
-    'smallint', 'integer', 'bigint',
-    'serial', 'bigserial', 'smallserial',
-    'numeric', 'decimal',
-    'real', 'float4', 'float8',
-    'double precision',
-    'boolean', 'bool',
-    'varchar', 'character varying',
-    'character', 'char', 'bpchar', 'text',
-    'date', 'time', 'timetz',
-    'timestamp', 'timestamptz',
-    'uuid', 'json', 'jsonb', 'bytea',
-]);
+const FIELD_FLAGS = {
+    NOT_NULL: 'NOT_NULL',
+    GENERATED: 'GENERATED',
+    PRIMARY_KEY: 'PRIMARY_KEY',
+};
 
-function normalizeTypeName(typeName) {
-    return typeName
-        .toLowerCase()
-        .replace(/\([^)]*\)$/, '')
-        .trim();
+const LOOKUP_PAGE_SIZE = 1000;
+
+function hasFlag(column, flag) {
+    return column.flags?.includes(flag) ?? false;
 }
 
-function getInputType(attributeType) {
-    const type = attributeType.toLowerCase();
-
-    if (type.includes('int') || type.includes('numeric') ||
-        type.includes('decimal') || type.includes('real') ||
-        type.includes('double')) {
-        return 'number';
-    }
-
-    if (type.includes('date') && !type.includes('time')) {
-        return 'date';
-    }
-
-    if (type.includes('timestamp')) {
-        return 'datetime-local';
-    }
-
-    return 'text';
+function getFieldLabel(column) {
+    return column.displayName || column.attributeName;
 }
 
-function convertValue(value, attributeType) {
-    if (value === '') {
-        return null;
+function getEnumOptions(values = []) {
+    return values.map((item) => {
+        if (typeof item === 'object' && item !== null) {
+            return {
+                value: String(item.value),
+                label: String(item.label ?? item.value),
+            };
+        }
+
+        return {
+            value: String(item),
+            label: String(item),
+        };
+    });
+}
+
+function getInputType(column) {
+    const type = column.attributeType?.toLowerCase() ?? '';
+
+    if (type === 'boolean') {
+        return 'BOOLEAN';
     }
 
-    const type = attributeType.toLowerCase();
-
-    if (type.includes('int')) {
-        return Number.parseInt(value, 10);
+    if (type.includes('date') || type.includes('timestamp')) {
+        return 'DATE';
     }
 
-    if (
-        type.includes('numeric') ||
-        type.includes('decimal') ||
-        type.includes('real') ||
-        type.includes('double')
-    ) {
-        return Number(value);
-    }
+    return column.editorType;
+}
 
-    if (type === 'boolean' || type === 'bool') {
-        return value === true || value === 'true';
-    }
+function createInitialData(columns, row) {
+    const initialData = {};
 
-    return value;
+    columns.forEach((column) => {
+        initialData[column.attributeName] =
+            row?.[column.attributeName] ?? '';
+    });
+
+    return initialData;
 }
 
 function RowEditor({
                        columns,
                        row,
-                       lookupMaps,
                        onSave,
                        onCancel,
                        saving,
                        error,
                    }) {
-    const isEditing = Boolean(row);
+    const [formData, setFormData] = useState(
+        () => createInitialData(columns, row)
+    );
 
-    const [formData, setFormData] = useState({});
-    const [enumTypes, setEnumTypes] = useState({});
-    const [typesLoading, setTypesLoading] = useState(true);
-    const [typesError, setTypesError] = useState('');
+    const [lookupMaps, setLookupMaps] = useState({});
+    const [lookupsLoading, setLookupsLoading] = useState(true);
+    const [lookupError, setLookupError] = useState('');
+    const [validationError, setValidationError] = useState('');
 
-    useEffect(() => {
-        const initialData = {};
+    const isEditing = row !== null;
 
-        columns.forEach((column) => {
-            const name = column.attributeName;
+    const visibleColumns = columns.filter(
+        (column) => !hasFlag(column, FIELD_FLAGS.GENERATED)
+    );
 
-            if (name !== 'id') {
-                initialData[name] = row?.[name] ?? '';
-            }
-        });
-
-        setFormData(initialData);
-    }, [columns, row]);
-
+    // Загрузка справочников для выпадающих списков.
     useEffect(() => {
         let cancelled = false;
 
-        async function loadEnumTypes() {
-            setTypesLoading(true);
-            setTypesError('');
-
+        const loadLookups = async () => {
             try {
-                const customTypes = [
-                    ...new Set(
-                        columns
-                            .filter((column) => column.attributeName !== 'id')
-                            .map((column) => normalizeTypeName(column.attributeType))
-                            .filter((type) => type && !STANDARD_TYPES.has(type))
-                    ),
-                ];
+                setLookupsLoading(true);
+                setLookupError('');
+
+                const referenceAttributes = columns.filter(
+                    (attribute) =>
+                        attribute.editorType === 'REFERENCE' &&
+                        attribute.referenceTable &&
+                        attribute.referenceTable.displayColumnName
+                );
 
                 const results = await Promise.all(
-                    customTypes.map(async (typeName) => {
-                        const typeInfo = await api.getDatabaseType(typeName);
-                        return [typeName, typeInfo];
+                    referenceAttributes.map(async (attribute) => {
+                        const reference = attribute.referenceTable;
+
+                        const data = await api.getTableRows(
+                            reference.tableName,
+                            LOOKUP_PAGE_SIZE,
+                            0
+                        );
+
+                        const lookup = new Map(
+                            (data.rows ?? []).map((item) => [
+                                String(item[reference.columnName]),
+                                item[reference.displayColumnName],
+                            ])
+                        );
+
+                        return {
+                            attributeName: attribute.attributeName,
+                            lookup,
+                        };
                     })
                 );
 
                 if (!cancelled) {
-                    setEnumTypes(
-                        Object.fromEntries(
-                            results
-                                .filter(([, typeInfo]) => typeInfo.isEnum)
-                                .map(([typeName, typeInfo]) => [
-                                    typeName,
-                                    typeInfo.values,
-                                ])
-                        )
-                    );
+                    const maps = {};
+
+                    results.forEach(({ attributeName, lookup }) => {
+                        maps[attributeName] = lookup;
+                    });
+
+                    setLookupMaps(maps);
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setTypesError(err.message);
+                    setLookupError(err.message);
                 }
             } finally {
                 if (!cancelled) {
-                    setTypesLoading(false);
+                    setLookupsLoading(false);
                 }
             }
-        }
+        };
 
-        loadEnumTypes();
+        loadLookups();
 
         return () => {
             cancelled = true;
         };
     }, [columns]);
 
-    const handleChange = (name, value) => {
+    const handleChange = (attributeName, value) => {
         setFormData((previous) => ({
             ...previous,
-            [name]: value,
+            [attributeName]: value,
         }));
+    };
+
+    const renderField = (column) => {
+        const name = column.attributeName;
+        const value = formData[name] ?? '';
+        const editorType = getInputType(column);
+        const required = hasFlag(column, FIELD_FLAGS.NOT_NULL);
+        const disabled =
+            isEditing && hasFlag(column, FIELD_FLAGS.PRIMARY_KEY);
+
+        if (editorType === 'REFERENCE') {
+            const options = lookupMaps[name];
+            const entries = options
+                ? Array.from(options.entries())
+                : [];
+
+            return (
+                <select
+                    id={name}
+                    value={value === null ? '' : String(value)}
+                    required={required}
+                    disabled={disabled || lookupsLoading}
+                    onChange={(event) =>
+                        handleChange(name, event.target.value)
+                    }
+                >
+                    <option value="">
+                        {lookupsLoading
+                            ? 'Загрузка...'
+                            : 'Выберите значение'}
+                    </option>
+
+                    {entries.map(([id, label]) => (
+                        <option key={id} value={id}>
+                            {label}
+                        </option>
+                    ))}
+                </select>
+            );
+        }
+
+        if (editorType === 'ENUM') {
+            const options = getEnumOptions(column.enumValues);
+
+            return (
+                <select
+                    id={name}
+                    value={value}
+                    required={required}
+                    disabled={disabled}
+                    onChange={(event) =>
+                        handleChange(name, event.target.value)
+                    }
+                >
+                    <option value="">Выберите значение</option>
+
+                    {options.map((option) => (
+                        <option
+                            key={option.value}
+                            value={option.value}
+                        >
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+            );
+        }
+
+        if (editorType === 'BOOLEAN') {
+            return (
+                <input
+                    id={name}
+                    type="checkbox"
+                    checked={value === true || value === 'true'}
+                    disabled={disabled}
+                    onChange={(event) =>
+                        handleChange(name, event.target.checked)
+                    }
+                />
+            );
+        }
+
+        let inputType = 'text';
+
+        if (editorType === 'NUMBER') {
+            inputType = 'number';
+        } else if (editorType === 'DATE') {
+            inputType = 'date';
+        }
+
+        return (
+            <input
+                id={name}
+                type={inputType}
+                value={value}
+                required={required}
+                disabled={disabled}
+                onChange={(event) =>
+                    handleChange(name, event.target.value)
+                }
+            />
+        );
     };
 
     const handleSubmit = (event) => {
         event.preventDefault();
+        setValidationError('');
+
+        if (lookupError) {
+            setValidationError(
+                'Не удалось загрузить значения справочников'
+            );
+            return;
+        }
+
+        if (lookupsLoading) {
+            return;
+        }
 
         const payload = {};
 
-        columns.forEach((column) => {
+        for (const column of visibleColumns) {
             const name = column.attributeName;
+            const value = formData[name];
+            const required = hasFlag(column, FIELD_FLAGS.NOT_NULL);
+            const editorType = getInputType(column);
 
-            if (name === 'id') {
+            if (
+                required &&
+                (value === '' || value === null || value === undefined)
+            ) {
+                setValidationError(
+                    `Поле «${getFieldLabel(column)}» обязательно для заполнения`
+                );
                 return;
             }
 
-            const value = formData[name] ?? '';
-
-            if (!isEditing && value === '') {
-                return;
+            // Не отправляем пустые необязательные поля при создании записи.
+            if (!isEditing && (value === '' || value === undefined)) {
+                continue;
             }
 
-            payload[name] = convertValue(value, column.attributeType);
-        });
+            if (value === '' || value === undefined) {
+                payload[name] = null;
+                continue;
+            }
+
+            if (editorType === 'NUMBER' || editorType === 'REFERENCE') {
+                const parsedValue = Number(value);
+
+                if (Number.isNaN(parsedValue)) {
+                    setValidationError(
+                        `Поле «${getFieldLabel(column)}» должно быть числом`
+                    );
+                    return;
+                }
+
+                payload[name] = parsedValue;
+                continue;
+            }
+
+            if (editorType === 'BOOLEAN') {
+                payload[name] = Boolean(value);
+                continue;
+            }
+
+            payload[name] = value;
+        }
 
         onSave(payload);
     };
 
-    if (typesLoading) {
-        return (
-            <div className="row-editor-overlay">
-                <div className="row-editor">
-                    <p>Загрузка типов полей...</p>
-                </div>
-            </div>
-        );
-    }
-
-    if (typesError) {
-        return (
-            <div className="row-editor-overlay" onMouseDown={onCancel}>
-                <div
-                    className="row-editor"
-                    onMouseDown={(event) => event.stopPropagation()}
-                >
-                    <h2>Ошибка загрузки типов</h2>
-                    <p className="row-editor-error">{typesError}</p>
-                    <div className="row-editor-actions">
-                        <button type="button" onClick={onCancel}>
-                            Закрыть
-                        </button>
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
-        <div className="row-editor-overlay" onMouseDown={onCancel}>
-            <div
-                className="row-editor"
-                onMouseDown={(event) => event.stopPropagation()}
-            >
-                <h2>{isEditing ? 'Изменение записи' : 'Добавление записи'}</h2>
+        <div className="row-editor">
+            <form onSubmit={handleSubmit}>
+                <h2>
+                    {isEditing ? 'Редактировать запись' : 'Добавить запись'}
+                </h2>
 
-                <form onSubmit={handleSubmit}>
-                    <div className="row-editor-fields">
-                        {columns
-                            .filter((column) => column.attributeName !== 'id')
-                            .map((column) => {
-                                const name = column.attributeName;
-                                const type = column.attributeType;
-                                const normalizedType = normalizeTypeName(type);
-                                const lookup = lookupMaps?.[name];
-                                const enumValues = enumTypes[normalizedType];
+                <div className="row-editor-fields">
+                    {visibleColumns.map((column) => (
+                        <div
+                            className="row-editor-field"
+                            key={column.attributeName}
+                        >
+                            <label htmlFor={column.attributeName}>
+                                {getFieldLabel(column)}
+                                {hasFlag(column, FIELD_FLAGS.NOT_NULL) && ' *'}
+                            </label>
 
-                                return (
-                                    <label className="row-editor-field" key={name}>
-                                        <span>{name}</span>
+                            {renderField(column)}
+                        </div>
+                    ))}
+                </div>
 
-                                        {lookup ? (
-                                            <select
-                                                value={formData[name] ?? ''}
-                                                onChange={(event) =>
-                                                    handleChange(name, event.target.value)
-                                                }
-                                            >
-                                                <option value="">Не выбрано</option>
-
-                                                {[...lookup.entries()].map(([id, title]) => (
-                                                    <option key={id} value={id}>
-                                                        {title}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        ) : enumValues ? (
-                                            <select
-                                                value={formData[name] ?? ''}
-                                                onChange={(event) =>
-                                                    handleChange(name, event.target.value)
-                                                }
-                                            >
-                                                <option value="">Не выбрано</option>
-
-                                                {enumValues.map((enumValue) => (
-                                                    <option
-                                                        key={enumValue}
-                                                        value={enumValue}
-                                                    >
-                                                        {enumValue}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        ) : normalizedType === 'boolean' ||
-                                        normalizedType === 'bool' ? (
-                                            <select
-                                                value={String(formData[name] ?? '')}
-                                                onChange={(event) =>
-                                                    handleChange(name, event.target.value)
-                                                }
-                                            >
-                                                <option value="">Не выбрано</option>
-                                                <option value="true">Да</option>
-                                                <option value="false">Нет</option>
-                                            </select>
-                                        ) : (
-                                            <input
-                                                type={getInputType(type)}
-                                                step={
-                                                    normalizedType.includes('numeric') ||
-                                                    normalizedType.includes('decimal')
-                                                        ? '0.01'
-                                                        : normalizedType.includes('int')
-                                                            ? '1'
-                                                            : 'any'
-                                                }
-                                                value={formData[name] ?? ''}
-                                                onChange={(event) =>
-                                                    handleChange(name, event.target.value)
-                                                }
-                                            />
-                                        )}
-                                    </label>
-                                );
-                            })}
+                {(validationError || lookupError || error) && (
+                    <div className="row-editor-error">
+                        {validationError || lookupError || error}
                     </div>
+                )}
 
-                    {error && <p className="row-editor-error">{error}</p>}
+                <div className="row-editor-actions">
+                    <button
+                        type="button"
+                        onClick={onCancel}
+                        disabled={saving}
+                    >
+                        Отмена
+                    </button>
 
-                    <div className="row-editor-actions">
-                        <button type="button" onClick={onCancel} disabled={saving}>
-                            Отмена
-                        </button>
-
-                        <button type="submit" disabled={saving}>
-                            {saving ? 'Сохранение...' : 'Сохранить'}
-                        </button>
-                    </div>
-                </form>
-            </div>
+                    <button
+                        type="submit"
+                        disabled={
+                            saving ||
+                            lookupsLoading ||
+                            Boolean(lookupError)
+                        }
+                    >
+                        {saving ? 'Сохранение...' : 'Сохранить'}
+                    </button>
+                </div>
+            </form>
         </div>
     );
 }

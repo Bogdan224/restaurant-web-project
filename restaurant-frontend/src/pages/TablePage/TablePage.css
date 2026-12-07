@@ -109,3 +109,23 @@
     outline: 2px solid #4169d8;
     outline-offset: 3px;
 }
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 24px;
+    background-color: rgba(0, 0, 0, 0.45);
+}
+
+.modal-content {
+    width: 100%;
+    max-width: 568px;
+    min-width: 0;
+    max-height: 90vh;
+}
