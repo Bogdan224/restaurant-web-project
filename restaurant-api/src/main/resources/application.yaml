@@ -4,8 +4,8 @@ spring:
 
   datasource:
     url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -20,3 +20,13 @@ spring:
 
 server:
   port: ${SERVER_PORT}
+
+security:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration: 30m
+
+app:
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD}

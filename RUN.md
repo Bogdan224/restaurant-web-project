@@ -13,22 +13,15 @@
 2. Убедитесь, что в корневой директории проекта находится файл `.env`.
 3. Если файла `.env` нет, создайте его на основе `.env.example` и укажите параметры подключения к базе данных:
 
-```env
-POSTGRES_DB=restaurant
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=your_password
-```
+### Доступ к приложению
+
+После успешного запуска приложение доступно по адресу:
+
+**http://localhost:8081**
 
 ### Сборка и запуск
 
 Выполните команды в PowerShell из корневой директории проекта:
-
-```bash
-docker compose build
-docker compose up -d
-```
-
-Или используйте одну команду для сборки и запуска:
 
 ```bash
 docker compose up -d --build
@@ -65,12 +58,6 @@ docker compose logs -f web
 ```bash
 docker compose logs -f db
 ```
-
-### Доступ к приложению
-
-После успешного запуска приложение доступно по адресу:
-
-**http://localhost:8081**
 
 ### Остановка проекта
 

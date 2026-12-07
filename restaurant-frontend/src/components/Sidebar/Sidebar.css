@@ -154,3 +154,30 @@
 .sidebar-dropdown-error {
     color: #dc2626;
 }
+
+.sidebar-logout-button {
+    margin-left: auto;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    opacity: 0.7;
+    transition:
+            background-color 0.2s ease,
+            opacity 0.2s ease,
+            color 0.2s ease;
+}
+
+.sidebar-logout-button:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: #ff6b6b;
+    opacity: 1;
+}

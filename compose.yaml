@@ -1,7 +1,9 @@
 
 services:
   db:
-    image: postgres:18
+    build:
+      context: ./database
+      dockerfile: Dockerfile
     container_name: restaurant-db
     restart: unless-stopped
 
@@ -34,9 +36,12 @@ services:
 
     environment:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
-      DB_USERNAME: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       SERVER_PORT: ${SERVER_PORT}
+      JWT_SECRET: ${JWT_SECRET}
+      ADMIN_LOGIN: ${ADMIN_LOGIN}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
 
     depends_on:
       db:

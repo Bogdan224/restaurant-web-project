@@ -1,15 +1,100 @@
 const BASE_URL = '/api';
 
+const TOKEN_KEY = 'accessToken';
+const TOKEN_TYPE_KEY = 'tokenType';
+
 const typeInfoCache = new Map();
 
+let unauthorizedHandler = null;
+
+function getAccessToken() {
+    return sessionStorage.getItem(TOKEN_KEY);
+}
+
+function setAccessToken(accessToken, tokenType = 'Bearer') {
+    sessionStorage.setItem(TOKEN_KEY, accessToken);
+    sessionStorage.setItem(TOKEN_TYPE_KEY, tokenType);
+}
+
+function clearAccessToken() {
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_TYPE_KEY);
+}
+
+function setUnauthorizedHandler(handler) {
+    unauthorizedHandler = handler;
+}
+
+
+function getErrorMessage(status, data) {
+    if (typeof data === 'object' && data !== null) {
+        if (data.message) {
+            return data.message;
+        }
+
+        if (data.error) {
+            return data.error;
+        }
+    }
+
+    switch (status) {
+        case 400:
+            return 'Некорректный запрос.';
+        case 401:
+            return 'Неверный логин или пароль.';
+        case 403:
+            return 'Доступ запрещён.';
+        case 404:
+            return 'Запрашиваемый ресурс не найден.';
+        case 500:
+            return 'Внутренняя ошибка сервера.';
+        case 502:
+            return 'Ошибка при подключению к серверу.';
+        case 503:
+            return 'Сервис временно недоступен. Попробуйте позже.';
+        case 504:
+            return 'Сервер не успел обработать запрос. Попробуйте позже.';
+        default:
+            if (status >= 500) {
+                return 'Ошибка сервера. Попробуйте позже.';
+            }
+
+            return `Ошибка запроса (${status}).`;
+    }
+}
+
 async function request(url, options = {}) {
-    const response = await fetch(`${BASE_URL}${url}`, {
-        ...options,
-        headers: {
-            ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-            ...options.headers,
-        },
-    });
+    const {
+        skipAuth = false,
+        ...fetchOptions
+    } = options;
+
+    const headers = {
+        ...(fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
+        ...fetchOptions.headers,
+    };
+
+    if (!skipAuth) {
+        const accessToken = getAccessToken();
+        const tokenType = sessionStorage.getItem(TOKEN_TYPE_KEY) || 'Bearer';
+
+        if (accessToken) {
+            headers.Authorization = `${tokenType} ${accessToken}`;
+        }
+    }
+
+    let response;
+
+    try {
+        response = await fetch(`${BASE_URL}${url}`, {
+            ...fetchOptions,
+            headers,
+        });
+    } catch {
+        throw new Error(
+            'Не удалось подключиться к серверу. Проверьте подключение и попробуйте позже.'
+        );
+    }
 
     const text = await response.text();
 
@@ -19,23 +104,38 @@ async function request(url, options = {}) {
         try {
             data = JSON.parse(text);
         } catch {
-            data = text;
+            // Non-JSON response, for example Nginx HTML error page.
+            data = null;
         }
     }
 
     if (!response.ok) {
-        const message =
-            typeof data === 'string'
-                ? data
-                : data?.message || `Request failed with status ${response.status}`;
+        if (response.status === 401 && !skipAuth && getAccessToken()) {
+            clearAccessToken();
+            unauthorizedHandler?.();
+        }
 
-        throw new Error(message);
+        throw new Error(getErrorMessage(response.status, data));
     }
 
     return data;
 }
 
+
 export const api = {
+    getAccessToken,
+    setAccessToken,
+    clearAccessToken,
+    setUnauthorizedHandler,
+
+    login(username, password) {
+        return request('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ username, password }),
+            skipAuth: true,
+        });
+    },
+
     getTables() {
         return request('/tables');
     },
