@@ -1,3 +1,4 @@
+
 package com.example.restaurantapi.service;
 
 import com.example.restaurantapi.dto.table.ReferenceTable;
@@ -6,12 +7,17 @@ import com.example.restaurantapi.dto.table.TableInfoResponse;
 import com.example.restaurantapi.dto.table.TableListItem;
 import com.example.restaurantapi.dto.table.TableRowsResponse;
 import com.example.restaurantapi.repository.TableRepository;
+import com.example.restaurantapi.security.TableAccessPolicy;
+import com.example.restaurantapi.security.UserAccess;
+import com.example.restaurantapi.security.UserAccessService;
 
 import jakarta.persistence.EntityNotFoundException;
 
 import org.apache.coyote.BadRequestException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
@@ -26,16 +32,31 @@ public class TableService {
 
     private final TableRepository tableRepository;
     private final ObjectMapper objectMapper;
+    private final UserAccessService userAccessService;
+    private final TableAccessPolicy tableAccessPolicy;
 
-    public TableService(TableRepository tableRepository, ObjectMapper objectMapper) {
+    public TableService(
+            TableRepository tableRepository,
+            ObjectMapper objectMapper,
+            UserAccessService userAccessService,
+            TableAccessPolicy tableAccessPolicy
+    ) {
         this.tableRepository = tableRepository;
         this.objectMapper = objectMapper;
+        this.userAccessService = userAccessService;
+        this.tableAccessPolicy = tableAccessPolicy;
     }
 
     @Transactional(readOnly = true)
     public List<TableListItem> getTables() {
+        UserAccess userAccess = userAccessService.getCurrentUserAccess();
+
         return tableRepository.getTablesMetadata()
                 .stream()
+                .filter(metadata -> tableAccessPolicy.canRead(
+                        userAccess.role(),
+                        (String) metadata.get("table_name")
+                ))
                 .map(metadata -> {
                     var tableName = (String) metadata.get("table_name");
                     var displayName = (String) metadata.get("display_name");
@@ -55,6 +76,8 @@ public class TableService {
 
     @Transactional(readOnly = true)
     public TableInfoResponse getTableInfo(String tableName) throws BadRequestException {
+        checkReadAccess(tableName);
+
         Map<String, Object> table = tableRepository.getTableMetadata(tableName);
 
         if (table == null) {
@@ -77,18 +100,28 @@ public class TableService {
     }
 
     @Transactional(readOnly = true)
-    public TableRowsResponse getTableRows(String tableName, int limit, int offset, String columnName, String direction)
-            throws BadRequestException {
+    public TableRowsResponse getTableRows(
+            String tableName,
+            int limit,
+            int offset,
+            String columnName,
+            String direction
+    ) throws BadRequestException {
+        checkReadAccess(tableName);
+
         var attributes = getAttributes(tableName);
 
         if (columnName != null && !columnName.isBlank()) {
             String finalColumnName = columnName;
+
             boolean columnExists = attributes.stream()
                     .map(TableAttribute::attributeName)
                     .anyMatch(attributeName -> attributeName.equals(finalColumnName));
 
             if (!columnExists) {
-                throw new BadRequestException("Sort column: " + columnName + " does not exist");
+                throw new BadRequestException(
+                        "Sort column: " + columnName + " does not exist"
+                );
             }
         } else {
             columnName = getTableInfo(tableName).primaryKey().getFirst();
@@ -96,16 +129,28 @@ public class TableService {
 
         if (direction == null) {
             direction = "ASC";
-        } else if (!(direction.equalsIgnoreCase("ASC") ||
-                        direction.equalsIgnoreCase("DESC"))) {
+        } else if (!(direction.equalsIgnoreCase("ASC")
+                || direction.equalsIgnoreCase("DESC"))) {
             throw new BadRequestException("Invalid sort direction: " + direction);
         }
 
-        return tableRepository.getTableRows(tableName, limit, offset, columnName, direction, attributes);
+        return tableRepository.getTableRows(
+                tableName,
+                limit,
+                offset,
+                columnName,
+                direction,
+                attributes
+        );
     }
 
     @Transactional
-    public Map<String, Object> insertTableRow(String tableName, Map<String, Object> row) {
+    public Map<String, Object> insertTableRow(
+            String tableName,
+            Map<String, Object> row
+    ) {
+        checkInsertAccess(tableName);
+
         if (row == null || row.isEmpty()) {
             throw new IllegalArgumentException("Data must not be empty");
         }
@@ -114,7 +159,13 @@ public class TableService {
     }
 
     @Transactional
-    public Map<String, Object> updateTableRow(String tableName, int id, Map<String, Object> row) {
+    public Map<String, Object> updateTableRow(
+            String tableName,
+            int id,
+            Map<String, Object> row
+    ) {
+        checkUpdateAccess(tableName);
+
         if (row == null || row.isEmpty()) {
             throw new IllegalArgumentException("Data must not be empty");
         }
@@ -124,7 +175,49 @@ public class TableService {
 
     @Transactional
     public void deleteTableRow(String tableName, int id) {
+        checkDeleteAccess(tableName);
+
         tableRepository.deleteTableRow(tableName, id);
+    }
+
+    private void checkReadAccess(String tableName) {
+        UserAccess userAccess = userAccessService.getCurrentUserAccess();
+
+        if (!tableAccessPolicy.canRead(userAccess.role(), tableName)) {
+            throw new AccessDeniedException(
+                    "You do not have permission to read this table"
+            );
+        }
+    }
+
+    private void checkInsertAccess(String tableName) {
+        UserAccess userAccess = userAccessService.getCurrentUserAccess();
+
+        if (!tableAccessPolicy.canInsert(userAccess.role(), tableName)) {
+            throw new AccessDeniedException(
+                    "You do not have permission to create records in this table"
+            );
+        }
+    }
+
+    private void checkUpdateAccess(String tableName) {
+        UserAccess userAccess = userAccessService.getCurrentUserAccess();
+
+        if (!tableAccessPolicy.canUpdate(userAccess.role(), tableName)) {
+            throw new AccessDeniedException(
+                    "You do not have permission to update records in this table"
+            );
+        }
+    }
+
+    private void checkDeleteAccess(String tableName) {
+        UserAccess userAccess = userAccessService.getCurrentUserAccess();
+
+        if (!tableAccessPolicy.canDelete(userAccess.role(), tableName)) {
+            throw new AccessDeniedException(
+                    "You do not have permission to delete records in this table"
+            );
+        }
     }
 
     private List<TableAttribute> getAttributes(String tableName) {
@@ -173,7 +266,9 @@ public class TableService {
         String typeName = (String) row.get("type_name");
         String typeCategory = (String) row.get("type_category");
 
-        List<String> enumValues = parseEnumValues((String) row.get("enum_values"));
+        List<String> enumValues = parseEnumValues(
+                (String) row.get("enum_values")
+        );
 
         ReferenceTable referenceTable = null;
 
@@ -182,14 +277,23 @@ public class TableService {
         var displayColumnName = (String) row.get("display_column_name");
 
         if (referenceTableName != null) {
-            referenceTable = new ReferenceTable(referenceTableName, columnName, displayColumnName);
+            referenceTable = new ReferenceTable(
+                    referenceTableName,
+                    columnName,
+                    displayColumnName
+            );
         }
 
         return new TableAttribute(
                 (String) row.get("attribute_name"),
                 (String) row.get("display_name"),
                 (String) row.get("attribute_type"),
-                determineEditorType(typeName, typeCategory, enumValues, referenceTable),
+                determineEditorType(
+                        typeName,
+                        typeCategory,
+                        enumValues,
+                        referenceTable
+                ),
                 (String) row.get("default_value"),
                 determineFlags(row),
                 enumValues,
@@ -201,7 +305,8 @@ public class TableService {
             String typeName,
             String typeCategory,
             List<String> enumValues,
-            ReferenceTable referenceTable) {
+            ReferenceTable referenceTable
+    ) {
         if (referenceTable != null) {
             return "REFERENCE";
         }
@@ -257,7 +362,10 @@ public class TableService {
         try {
             return objectMapper.readValue(json, new TypeReference<>() {});
         } catch (JacksonException exception) {
-            throw new IllegalStateException("Failed to parse enum values", exception);
+            throw new IllegalStateException(
+                    "Failed to parse enum values",
+                    exception
+            );
         }
     }
 }

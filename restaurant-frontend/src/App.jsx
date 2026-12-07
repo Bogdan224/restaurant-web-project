@@ -1,12 +1,18 @@
+
 import { useEffect, useState } from 'react';
 import { api } from './services/api';
 import Sidebar from './components/Sidebar/Sidebar';
 import TablePage from './pages/TablePage/TablePage';
+import LoginPage from './pages/LoginPage/LoginPage';
 import './App.css';
 
 function App() {
+    const [isAuthenticated, setIsAuthenticated] = useState(
+        () => Boolean(api.getAccessToken())
+    );
+
     const [tables, setTables] = useState([]);
-    const [tablesLoading, setTablesLoading] = useState(true);
+    const [tablesLoading, setTablesLoading] = useState(false);
     const [tablesError, setTablesError] = useState('');
 
     const [selectedTable, setSelectedTable] = useState(null);
@@ -17,6 +23,22 @@ function App() {
     });
 
     useEffect(() => {
+        api.setUnauthorizedHandler(() => {
+            setIsAuthenticated(false);
+            setTables([]);
+            setSelectedTable(null);
+        });
+
+        return () => {
+            api.setUnauthorizedHandler(null);
+        };
+    }, []);
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            return;
+        }
+
         let cancelled = false;
 
         const loadTables = async () => {
@@ -45,7 +67,31 @@ function App() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [isAuthenticated]);
+
+    const handleLogin = () => {
+        setTables([]);
+        setTablesError('');
+        setSelectedTable(null);
+        setCurrentPage({
+            section: 'home',
+            item: null,
+        });
+        setIsAuthenticated(true);
+    };
+
+    const handleLogout = () => {
+        api.clearAccessToken();
+
+        setIsAuthenticated(false);
+        setTables([]);
+        setTablesError('');
+        setSelectedTable(null);
+        setCurrentPage({
+            section: 'home',
+            item: null,
+        });
+    };
 
     const handleSelectTable = (table) => {
         setSelectedTable(table);
@@ -132,6 +178,10 @@ function App() {
         }
     };
 
+    if (!isAuthenticated) {
+        return <LoginPage onLogin={handleLogin} />;
+    }
+
     return (
         <div className="app">
             <Sidebar
@@ -139,6 +189,7 @@ function App() {
                 selectedTable={selectedTable}
                 onSelectTable={handleSelectTable}
                 onNavigate={handleNavigate}
+                onLogout={handleLogout}
             />
 
             <main className="app-main">

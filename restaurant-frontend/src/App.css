@@ -14,3 +14,9 @@
   padding: 30px;
   overflow-x: auto;
 }
+
+.app-placeholder {
+  padding: 30px;
+  background-color: #ffffff;
+  border-radius: 8px;
+}
