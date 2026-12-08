@@ -267,7 +267,7 @@
 }
 
 .sidebar-icon-button:hover {
-    background-color: #eff6ff;
+    background-color: rgb(255 246 239 / 0.1);
     color: #2563eb;
     opacity: 1;
 }

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import './ReportsPage.css';
@@ -113,6 +112,44 @@ function ReportsPage() {
         (query) => query.name === selectedQuery
     );
 
+    const exportToCsv = () => {
+        if (!result || !result.columns || !result.rows) {
+            return;
+        }
+
+        const escapeCsvValue = value => {
+            if (value === null || value === undefined) {
+                return '';
+            }
+
+            const stringValue = String(value);
+            return `"${stringValue.replace(/"/g, '""')}"`;
+        };
+
+        const csvContent = [
+            result.columns.map(escapeCsvValue).join(';'),
+            ...result.rows.map(row =>
+                result.columns
+                    .map(column => escapeCsvValue(row[column]))
+                    .join(';')
+            ),
+        ].join('\r\n');
+
+        const blob = new Blob(
+            ['\uFEFF' + csvContent],
+            { type: 'text/csv;charset=utf-8;' }
+        );
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+
+        link.href = url;
+        link.download = 'report.csv';
+        link.click();
+
+        URL.revokeObjectURL(url);
+    };
+
     return (
         <div className="reports-page">
             <div className="reports-page-header">
@@ -196,7 +233,8 @@ function ReportsPage() {
                             type="submit"
                             disabled={loading || queries.length === 0}
                         >
-                            {loading ? 'Выполнение...' : 'Выполнить'}
+                            <span className="material-symbols-outlined">send</span>
+                            Выполнить
                         </button>
                     </form>
                 )}
@@ -209,7 +247,19 @@ function ReportsPage() {
             )}
 
             <section className="reports-result">
-                <h2>Результат выполнения</h2>
+                <div className="reports-result-header">
+                    <h2>Результат выполнения</h2>
+
+                    <button
+                        type="button"
+                        className="reports-submit"
+                        onClick={exportToCsv}
+                        disabled={!result || !result.rows?.length}
+                    >
+                        <span className="material-symbols-outlined">download</span>
+                        Экспорт CSV
+                    </button>
+                </div>
 
                 {loading && (
                     <div className="reports-placeholder">

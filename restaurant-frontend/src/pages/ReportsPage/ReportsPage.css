@@ -98,13 +98,23 @@
     padding: 10px 18px;
     border: none;
     border-radius: 5px;
-    background-color: #3158b8;
+    background-color: #4169d8;
     color: #fff;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+.reports-submit .material-symbols-outlined {
+    display: block;
+    font-size: 20px;
+    line-height: 1;
 }
 
 .reports-submit:hover:not(:disabled) {
-    background-color: #263c80;
+    background-color: #3458bd;
 }
 
 .reports-submit:disabled {
@@ -156,4 +166,16 @@
     .reports-result {
         padding: 16px;
     }
+}
+
+.reports-result-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.reports-result-header h2 {
+    margin: 0;
 }

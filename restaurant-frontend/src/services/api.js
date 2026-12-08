@@ -215,4 +215,14 @@ export const api = {
             body: JSON.stringify({ sql }),
         });
     },
+
+    changePassword(currentPassword, newPassword) {
+        return request('/auth/password', {
+            method: 'PUT',
+            body: JSON.stringify({
+                currentPassword,
+                newPassword,
+            }),
+        });
+    },
 };

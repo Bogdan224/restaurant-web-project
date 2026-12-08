@@ -37,10 +37,15 @@ function LoginPage({ onLogin }) {
     return (
         <div className="login-page">
             <form className="login-form" onSubmit={handleSubmit}>
-                <h1>Restaurant Management</h1>
-                <p className="login-description">
-                    Войдите в систему, чтобы продолжить
-                </p>
+                <div className="login-logo">
+                    <div className="login-logo-icon">
+                        R
+                    </div>
+
+                    <span className="login-logo-name">
+                        Система управления ресторанами
+                    </span>
+                </div>
 
                 <div className="login-field">
                     <label htmlFor="username">Логин</label>

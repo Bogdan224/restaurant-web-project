@@ -6,7 +6,54 @@ import LoginPage from './pages/LoginPage/LoginPage';
 import ReportsPage from './pages/ReportsPage/ReportsPage';
 import HelpPage from './pages/HelpPage/HelpPage';
 import HomePage from './pages/HomePage/HomePage';
+import SettingsPage from './pages/SettingsPage/SettingsPage';
 import './App.css';
+
+const DEFAULT_SETTINGS = {
+    fontSize: 16,
+    backgroundColor: '#f5f6fa',
+    backgroundPattern: 'none',
+};
+
+const FONT_SIZES = [12, 14, 16, 18, 20];
+
+const BACKGROUND_PATTERNS = [
+    'none',
+    'dots',
+    'grid',
+    'diagonal',
+    'checkerboard',
+];
+
+function loadSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem('appSettings'));
+
+        if (!saved || typeof saved !== 'object') {
+            return { ...DEFAULT_SETTINGS };
+        }
+
+        return {
+            fontSize: FONT_SIZES.includes(Number(saved.fontSize))
+                ? Number(saved.fontSize)
+                : DEFAULT_SETTINGS.fontSize,
+
+            backgroundColor:
+                typeof saved.backgroundColor === 'string' &&
+                /^#[0-9a-fA-F]{6}$/.test(saved.backgroundColor)
+                    ? saved.backgroundColor
+                    : DEFAULT_SETTINGS.backgroundColor,
+
+            backgroundPattern: BACKGROUND_PATTERNS.includes(
+                saved.backgroundPattern
+            )
+                ? saved.backgroundPattern
+                : DEFAULT_SETTINGS.backgroundPattern,
+        };
+    } catch {
+        return { ...DEFAULT_SETTINGS };
+    }
+}
 
 function App() {
     const [isAuthenticated, setIsAuthenticated] = useState(
@@ -25,6 +72,8 @@ function App() {
     });
 
     const [recentTables, setRecentTables] = useState([]);
+
+    const [settings, setSettings] = useState(loadSettings);
 
     useEffect(() => {
         api.setUnauthorizedHandler(() => {
@@ -73,6 +122,14 @@ function App() {
         };
     }, [isAuthenticated]);
 
+    useEffect(() => {
+        try {
+            localStorage.setItem('appSettings', JSON.stringify(settings));
+        } catch {
+            // Settings remain available for the current session.
+        }
+    }, [settings]);
+
     const handleLogin = () => {
         setTables([]);
         setTablesError('');
@@ -85,6 +142,12 @@ function App() {
     };
 
     const handleLogout = () => {
+        const confirmed = window.confirm("Вы действительно хотите выйти из аккаунта?");
+
+        if (!confirmed) {
+            return;
+        }
+
         api.clearAccessToken();
 
         setIsAuthenticated(false);
@@ -115,6 +178,10 @@ function App() {
     const handleNavigate = ({ section, item = null }) => {
         setSelectedTable(null);
         setCurrentPage({ section, item });
+    };
+
+    const handlePasswordChange = async (currentPassword, newPassword) => {
+        await api.changePassword(currentPassword, newPassword);
     };
 
     const renderPage = () => {
@@ -168,11 +235,13 @@ function App() {
             case 'help':
                 return <HelpPage documentId={currentPage.item} />;
 
-            case 'other':
+            case 'settings':
                 return (
-                    <div className="app-placeholder">
-                        Раздел «Разное»: {currentPage.item}
-                    </div>
+                    <SettingsPage
+                        settings={settings}
+                        onSettingsChange={setSettings}
+                        onPasswordChange={handlePasswordChange}
+                    />
                 );
 
             default:
@@ -189,7 +258,13 @@ function App() {
     }
 
     return (
-        <div className="app">
+        <div
+            className="app"
+            style={{
+                '--app-font-size': `${settings.fontSize}px`,
+                '--workspace-background': settings.backgroundColor,
+            }}
+        >
             <Sidebar
                 tables={tables}
                 selectedTable={selectedTable}
@@ -198,7 +273,10 @@ function App() {
                 onLogout={handleLogout}
             />
 
-            <main className="app-main">
+            <main
+                className="app-main"
+                data-background-pattern={settings.backgroundPattern}
+            >
                 {renderPage()}
             </main>
         </div>

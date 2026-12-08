@@ -123,11 +123,6 @@ function Sidebar({
         { id: 'about', label: 'О программе' },
     ];
 
-    const settingsItems = [
-        { id: 'settings', label: 'Настройки' },
-        { id: 'change-password', label: 'Сменить пароль' },
-    ];
-
     return (
         <header className="sidebar" ref={dropdownRef}>
             <div className="sidebar-logo">
@@ -184,21 +179,12 @@ function Sidebar({
 
             <div className="sidebar-actions">
                 <div className="sidebar-settings-container">
-                    {expandedMenu === 'settings' && (
-                        <div className="sidebar-settings-dropdown">
-                            {renderDropdown('other', settingsItems)}
-                        </div>
-                    )}
-
                     <button
                         type="button"
-                        className={`sidebar-icon-button ${
-                            expandedMenu === 'settings' ? 'active' : ''
-                        }`}
-                        onClick={() => toggleMenu('settings')}
-                        title="Разное"
-                        aria-label="Разное"
-                        aria-expanded={expandedMenu === 'settings'}
+                        className="sidebar-icon-button"
+                        onClick={() => navigateTo('settings')}
+                        title="Настройки"
+                        aria-label="Настройки"
                     >
                         <span className="material-symbols-outlined">settings</span>
                     </button>

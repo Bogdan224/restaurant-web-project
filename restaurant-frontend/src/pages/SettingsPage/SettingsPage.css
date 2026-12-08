@@ -1,0 +1,200 @@
+.settings-page {
+    padding: 0 32px;
+    color: var(--text-color, #252525);
+}
+
+.settings-page h1 {
+    margin: 0 0 8px;
+    font-size: 1.6em;
+}
+
+.settings-page-description {
+    margin: 0 0 24px;
+    color: var(--muted-color, #777777);
+}
+
+.settings-card {
+    max-width: 700px;
+    padding: 24px;
+
+    background-color: var(--surface-color, #ffffff);
+    border: 1px solid var(--border-color, #e5e7eb);
+    border-radius: 8px;
+}
+
+.settings-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+
+    padding: 20px 0;
+    border-bottom: 1px solid var(--border-color, #e5e7eb);
+}
+
+.settings-field:first-child {
+    padding-top: 0;
+}
+
+.settings-field:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.settings-field-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.settings-field-info label {
+    font-weight: 600;
+}
+
+.settings-field-info span {
+    color: var(--muted-color, #777777);
+    font-size: 0.875em;
+}
+
+.settings-field select {
+    width: 200px;
+    min-width: 150px;
+    height: 38px;
+
+    padding: 0 10px;
+    border: 1px solid var(--border-color, #d1d5db);
+    border-radius: 6px;
+
+    color: var(--text-color, #252525);
+    background-color: var(--input-background, #ffffff);
+    font: inherit;
+}
+
+.settings-color-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.settings-color-control input {
+    width: 48px;
+    height: 38px;
+    padding: 2px;
+
+    border: 1px solid var(--border-color, #d1d5db);
+    border-radius: 6px;
+    background: var(--input-background, #ffffff);
+    cursor: pointer;
+}
+
+.settings-color-control span {
+    color: var(--muted-color, #777777);
+    font-size: 0.875em;
+}
+
+@media (max-width: 600px) {
+    .settings-field {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 12px;
+    }
+}
+
+.settings-reset-button {
+    margin-top: 20px;
+    padding: 10px 18px;
+
+    color: #fff;
+    background-color: #4169d8;
+
+    border: 1px solid #2563eb;
+    border-radius: 6px;
+
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.settings-reset-button:hover {
+    color: #ffffff;
+    background-color: #3458bd;
+}
+
+
+.settings-section-title {
+    margin: 32px 0 8px;
+    font-size: 1.25em;
+}
+
+.settings-password-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.settings-password-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.settings-password-field label {
+    font-weight: 600;
+}
+
+.settings-password-field input {
+    width: 100%;
+    max-width: 400px;
+    height: 40px;
+    padding: 0 12px;
+
+    color: var(--text-color, #252525);
+    background-color: var(--input-background, #ffffff);
+
+    border: 1px solid var(--border-color, #d1d5db);
+    border-radius: 6px;
+
+    font: inherit;
+}
+
+.settings-password-field input:focus {
+    outline: none;
+    border-color: #4169d8;
+    box-shadow: 0 0 0 2px rgb(65 105 216 / 15%);
+}
+
+.settings-password-button {
+    align-self: flex-start;
+    padding: 10px 18px;
+
+    color: #ffffff;
+    background-color: #4169d8;
+
+    border: 1px solid #2563eb;
+    border-radius: 6px;
+
+    font: inherit;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.settings-password-button:hover:not(:disabled) {
+    background-color: #3458bd;
+}
+
+.settings-password-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.settings-password-error {
+    margin: 0;
+    color: #dc2626;
+    font-size: 0.9em;
+}
+
+.settings-password-success {
+    margin: 0;
+    color: #16a34a;
+    font-size: 0.9em;
+}
