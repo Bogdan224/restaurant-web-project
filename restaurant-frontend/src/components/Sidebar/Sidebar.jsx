@@ -133,7 +133,7 @@ function Sidebar({
         <header className="sidebar">
             <div className="sidebar-logo">
                 <div className="sidebar-logo-icon">R</div>
-                <span>Ресторан</span>
+                <span></span>
             </div>
 
             <nav className="sidebar-content" ref={dropdownRef}>
