@@ -263,6 +263,7 @@ function TablePage({ table }) {
                     <span className="material-symbols-outlined">
                         add
                     </span>
+                    Добавить
                 </button>
             </div>
 

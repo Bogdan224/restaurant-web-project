@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-SOURCE="/docker-entrypoint-initdb.d/dump"
+SOURCE="/docker-entrypoint-initdb.d/dump.sql"
 TEMP="/tmp/restaurant_dump.sql"
 
 echo "Preparing database dump..."
