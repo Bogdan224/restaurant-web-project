@@ -1,24 +1,31 @@
 package com.example.restaurantapi.controller;
 
-import com.example.restaurantapi.dto.table.TableRowsResponse;
+import com.example.restaurantapi.dto.report.ExecuteReportRequest;
+import com.example.restaurantapi.dto.report.ReportQueryDTO;
+import com.example.restaurantapi.dto.report.ReportResultDTO;
 import com.example.restaurantapi.service.ReportService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/reports")
 public class ReportController {
+
     private final ReportService reportService;
 
     public ReportController(ReportService reportService) {
         this.reportService = reportService;
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<TableRowsResponse> getReports(@PathVariable int id) {
-        return ResponseEntity.badRequest().build();
+    @GetMapping("/queries")
+    public ResponseEntity<List<ReportQueryDTO>> getReportQueries() {
+        return ResponseEntity.ok(reportService.getReportQueries());
+    }
+
+    @PostMapping("/execute")
+    public ResponseEntity<ReportResultDTO> executeQuery(@RequestBody ExecuteReportRequest request) {
+        return ResponseEntity.ok(reportService.executeQuery(request.sql()));
     }
 }
