@@ -47,7 +47,7 @@ public class TableController {
         return ResponseEntity.ok(tableService.insertTableRow(tableName, row));
     }
 
-    @PutMapping("/{tableName}/rows/")
+    @PutMapping("/{tableName}/rows")
     public ResponseEntity<Map<String, Object>> updateTableRow(@PathVariable String tableName,
                                                               @RequestBody UpdateTableRowRequest updateTableRowRequest) {
         return ResponseEntity.ok(tableService.updateTableRow(
@@ -57,7 +57,7 @@ public class TableController {
         );
     }
 
-    @DeleteMapping("/{tableName}/rows/")
+    @DeleteMapping("/{tableName}/rows")
     public ResponseEntity<Void> deleteTableRow(@PathVariable String tableName,
                                                @RequestBody Map<String, Object> primaryKey) {
         tableService.deleteTableRow(tableName, primaryKey);

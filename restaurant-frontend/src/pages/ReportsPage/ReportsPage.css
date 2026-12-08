@@ -1,0 +1,158 @@
+.reports-page {
+    width: 100%;
+}
+
+.reports-page-header {
+    margin-bottom: 12px;
+}
+
+.reports-title {
+    margin: 0 0 6px;
+    font-size: 24px;
+    font-weight: 600;
+}
+
+.reports-description {
+    margin: 0;
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.reports-filters,
+.reports-result {
+    padding: 16px;
+    margin-bottom: 16px;
+    background-color: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+}
+
+.reports-filters h2,
+.reports-result h2 {
+    margin: 0 0 16px;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.reports-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(200px, 1fr));
+    gap: 18px;
+}
+
+.reports-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.reports-field label {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.reports-field input,
+.reports-field select,
+.reports-sql-editor {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    background-color: #fff;
+    color: #252525;
+}
+
+.reports-field input,
+.reports-field select {
+    height: 40px;
+}
+
+.reports-sql-field {
+    margin-top: 20px;
+}
+
+.reports-sql-editor {
+    min-height: 260px;
+    font-family: Consolas, monospace;
+    font-size: 14px;
+    line-height: 1.5;
+    resize: vertical;
+    tab-size: 4;
+}
+
+.reports-field input:focus,
+.reports-field select:focus,
+.reports-sql-editor:focus {
+    outline: none;
+    border-color: #64748b;
+}
+
+.reports-sql-editor:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.reports-submit {
+    margin-top: 20px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 5px;
+    background-color: #3158b8;
+    color: #fff;
+    cursor: pointer;
+}
+
+.reports-submit:hover:not(:disabled) {
+    background-color: #263c80;
+}
+
+.reports-submit:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.reports-error {
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    border: 1px solid #fecaca;
+    border-radius: 5px;
+    background-color: #fef2f2;
+    color: #b91c1c;
+}
+
+.reports-placeholder {
+    padding: 35px 15px;
+    color: #777;
+    text-align: center;
+}
+
+.reports-count {
+    margin-bottom: 12px;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.reports-field-hint {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.reports-field-error {
+    color: #b91c1c;
+    font-size: 12px;
+}
+
+@media (max-width: 700px) {
+    .reports-page {
+        padding: 15px;
+    }
+
+    .reports-filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .reports-filters,
+    .reports-result {
+        padding: 16px;
+    }
+}

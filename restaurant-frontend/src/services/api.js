@@ -1,10 +1,7 @@
-
 const BASE_URL = '/api';
 
 const TOKEN_KEY = 'accessToken';
 const TOKEN_TYPE_KEY = 'tokenType';
-
-const typeInfoCache = new Map();
 
 let unauthorizedHandler = null;
 
@@ -27,34 +24,39 @@ function setUnauthorizedHandler(handler) {
 }
 
 function getErrorMessage(status, data) {
-    if (typeof data === 'object' && data !== null) {
-        if (data.message) {
-            return data.message;
-        }
-
-        if (data.error) {
-            return data.error;
-        }
-    }
-
     switch (status) {
         case 400:
-            return 'Некорректный запрос.';
+            return data?.error || data?.message || 'Некорректный запрос.';
+
         case 401:
-            return 'Неверный логин или пароль.';
+            return data?.error || data?.message || 'Неверный логин или пароль.';
+
         case 403:
-            return 'Доступ запрещён.';
+            return data?.error || data?.message || 'Доступ запрещён.';
+
         case 404:
-            return 'Запрашиваемый ресурс не найден.';
+            return data?.error || data?.message || 'Запрашиваемый ресурс не найден.';
+
+        case 409:
+            return data?.error || data?.message || 'Операция не может быть выполнена из-за связанных записей.';
+
         case 500:
             return 'Внутренняя ошибка сервера.';
+
         case 502:
-            return 'Ошибка при подключению к серверу.';
+            return 'Сервер недоступен. Попробуйте позже.';
+
         case 503:
             return 'Сервис временно недоступен. Попробуйте позже.';
+
         case 504:
             return 'Сервер не успел обработать запрос. Попробуйте позже.';
+
         default:
+            if (data?.error || data?.message || data?.detail) {
+                return data.error || data.message || data.detail;
+            }
+
             if (status >= 500) {
                 return 'Ошибка сервера. Попробуйте позже.';
             }
@@ -78,8 +80,7 @@ async function request(url, options = {}) {
 
     if (!skipAuth) {
         const accessToken = getAccessToken();
-        const tokenType =
-            sessionStorage.getItem(TOKEN_TYPE_KEY) || 'Bearer';
+        const tokenType = sessionStorage.getItem(TOKEN_TYPE_KEY) || 'Bearer';
 
         if (accessToken) {
             headers.Authorization = `${tokenType} ${accessToken}`;
@@ -107,7 +108,7 @@ async function request(url, options = {}) {
         try {
             data = JSON.parse(text);
         } catch {
-            // Non-JSON response, for example Nginx HTML error page.
+            // The response may contain HTML, for example an Nginx error page.
             data = null;
         }
     }
@@ -204,15 +205,14 @@ export const api = {
         );
     },
 
-    getDatabaseType(typeName) {
-        if (typeInfoCache.has(typeName)) {
-            return Promise.resolve(typeInfoCache.get(typeName));
-        }
+    getReportQueries() {
+        return request('/reports/queries');
+    },
 
-        return request(`/types/${encodeURIComponent(typeName)}`)
-            .then((typeInfo) => {
-                typeInfoCache.set(typeName, typeInfo);
-                return typeInfo;
-            });
+    executeReportQuery(sql) {
+        return request('/reports/execute', {
+            method: 'POST',
+            body: JSON.stringify({ sql }),
+        });
     },
 };

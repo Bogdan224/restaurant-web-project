@@ -1,9 +1,9 @@
-
 import { useEffect, useState } from 'react';
 import { api } from './services/api';
 import Sidebar from './components/Sidebar/Sidebar';
 import TablePage from './pages/TablePage/TablePage';
 import LoginPage from './pages/LoginPage/LoginPage';
+import ReportsPage from './pages/ReportsPage/ReportsPage';
 import './App.css';
 
 function App() {
@@ -110,7 +110,7 @@ function App() {
         if (tablesLoading) {
             return (
                 <div className="app-placeholder">
-                    Loading tables...
+                    Загрузка таблиц...
                 </div>
             );
         }
@@ -149,11 +149,7 @@ function App() {
                 );
 
             case 'documents':
-                return (
-                    <div className="app-placeholder">
-                        Раздел «Документы»: {currentPage.item}
-                    </div>
-                );
+                return <ReportsPage />;
 
             case 'help':
                 return (
