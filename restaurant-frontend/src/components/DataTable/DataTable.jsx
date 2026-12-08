@@ -1,3 +1,4 @@
+
 import './DataTable.css';
 import { getDisplayColumnName } from '../../utils/tableDisplayer.js';
 
@@ -28,7 +29,7 @@ function getRowKey(row, primaryKey, index) {
         return index;
     }
 
-    return values.join(':');
+    return JSON.stringify(values);
 }
 
 function getCellValue(row, column) {
@@ -44,12 +45,18 @@ function DataTable({
                        columns = [],
                        rows = [],
                        rawRows = [],
-                       primaryKey = 'id',
+                       primaryKey = ['id'],
                        sortConfig,
                        onSort,
                        onEdit,
                        onDelete,
                    }) {
+    const hasEditableColumns = columns.some(
+        (column) =>
+            !column.flags?.includes('GENERATED') &&
+            !column.flags?.includes('PRIMARY_KEY')
+    );
+
     return (
         <div className="data-table-wrapper">
             <table className="data-table">
@@ -114,10 +121,14 @@ function DataTable({
                 ) : (
                     rows.map((row, index) => {
                         const originalRow = rawRows[index] ?? row;
-                        const rowId = getRowKey(row, primaryKey, index);
+                        const rowKey = getRowKey(
+                            originalRow,
+                            primaryKey,
+                            index
+                        );
 
                         return (
-                            <tr key={rowId}>
+                            <tr key={rowKey}>
                                 {columns.map((column) => (
                                     <td key={column.attributeName}>
                                         {formatValue(
@@ -127,17 +138,18 @@ function DataTable({
                                 ))}
 
                                 <td className="data-table-actions">
-                                    <button
-                                        type="button"
-                                        className="data-table-icon-button"
-                                        onClick={() => onEdit(originalRow)}
-                                        title="Изменить"
-                                        aria-label="Изменить"
-                                    >
+                                    {hasEditableColumns && (
+                                        <button
+                                            type="button"
+                                            className="data-table-icon-button"
+                                            onClick={() => onEdit(originalRow)}
+                                            title="Редактировать"
+                                        >
                                             <span className="material-symbols-outlined">
                                                 edit
                                             </span>
-                                    </button>
+                                        </button>
+                                    )}
 
                                     <button
                                         type="button"

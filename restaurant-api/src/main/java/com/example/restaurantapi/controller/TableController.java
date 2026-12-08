@@ -3,6 +3,7 @@ package com.example.restaurantapi.controller;
 import com.example.restaurantapi.dto.table.TableInfoResponse;
 import com.example.restaurantapi.dto.table.TableListItem;
 import com.example.restaurantapi.dto.table.TableRowsResponse;
+import com.example.restaurantapi.dto.table.UpdateTableRowRequest;
 import com.example.restaurantapi.service.TableService;
 import org.apache.coyote.BadRequestException;
 import org.springframework.http.ResponseEntity;
@@ -46,17 +47,20 @@ public class TableController {
         return ResponseEntity.ok(tableService.insertTableRow(tableName, row));
     }
 
-    @PutMapping("/{tableName}/rows/{id}")
+    @PutMapping("/{tableName}/rows/")
     public ResponseEntity<Map<String, Object>> updateTableRow(@PathVariable String tableName,
-                                                              @PathVariable Integer id,
-                                                              @RequestBody Map<String, Object> row) {
-        return ResponseEntity.ok(tableService.updateTableRow(tableName, id, row));
+                                                              @RequestBody UpdateTableRowRequest updateTableRowRequest) {
+        return ResponseEntity.ok(tableService.updateTableRow(
+                tableName,
+                updateTableRowRequest.primaryKey(),
+                updateTableRowRequest.values())
+        );
     }
 
-    @DeleteMapping("/{tableName}/rows/{id}")
+    @DeleteMapping("/{tableName}/rows/")
     public ResponseEntity<Void> deleteTableRow(@PathVariable String tableName,
-                                               @PathVariable Integer id) {
-        tableService.deleteTableRow(tableName, id);
+                                               @RequestBody Map<String, Object> primaryKey) {
+        tableService.deleteTableRow(tableName, primaryKey);
 
         return ResponseEntity.noContent().build();
     }

@@ -1,3 +1,4 @@
+
 const BASE_URL = '/api';
 
 const TOKEN_KEY = 'accessToken';
@@ -24,7 +25,6 @@ function clearAccessToken() {
 function setUnauthorizedHandler(handler) {
     unauthorizedHandler = handler;
 }
-
 
 function getErrorMessage(status, data) {
     if (typeof data === 'object' && data !== null) {
@@ -70,13 +70,16 @@ async function request(url, options = {}) {
     } = options;
 
     const headers = {
-        ...(fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(fetchOptions.body
+            ? { 'Content-Type': 'application/json' }
+            : {}),
         ...fetchOptions.headers,
     };
 
     if (!skipAuth) {
         const accessToken = getAccessToken();
-        const tokenType = sessionStorage.getItem(TOKEN_TYPE_KEY) || 'Bearer';
+        const tokenType =
+            sessionStorage.getItem(TOKEN_TYPE_KEY) || 'Bearer';
 
         if (accessToken) {
             headers.Authorization = `${tokenType} ${accessToken}`;
@@ -110,7 +113,11 @@ async function request(url, options = {}) {
     }
 
     if (!response.ok) {
-        if (response.status === 401 && !skipAuth && getAccessToken()) {
+        if (
+            response.status === 401 &&
+            !skipAuth &&
+            getAccessToken()
+        ) {
             clearAccessToken();
             unauthorizedHandler?.();
         }
@@ -120,7 +127,6 @@ async function request(url, options = {}) {
 
     return data;
 }
-
 
 export const api = {
     getAccessToken,
@@ -169,27 +175,31 @@ export const api = {
     },
 
     createTableRow(tableName, row) {
-        return request(`/tables/${encodeURIComponent(tableName)}/rows`, {
-            method: 'POST',
-            body: JSON.stringify(row),
-        });
-    },
-
-    updateTableRow(tableName, id, row) {
         return request(
-            `/tables/${encodeURIComponent(tableName)}/rows/${id}`,
+            `/tables/${encodeURIComponent(tableName)}/rows`,
             {
-                method: 'PUT',
+                method: 'POST',
                 body: JSON.stringify(row),
             }
         );
     },
 
-    deleteTableRow(tableName, id) {
+    updateTableRow(tableName, updateRequest) {
         return request(
-            `/tables/${encodeURIComponent(tableName)}/rows/${id}`,
+            `/tables/${encodeURIComponent(tableName)}/rows`,
+            {
+                method: 'PUT',
+                body: JSON.stringify(updateRequest),
+            }
+        );
+    },
+
+    deleteTableRow(tableName, primaryKeyValues) {
+        return request(
+            `/tables/${encodeURIComponent(tableName)}/rows`,
             {
                 method: 'DELETE',
+                body: JSON.stringify(primaryKeyValues),
             }
         );
     },

@@ -1,4 +1,3 @@
-
 package com.example.restaurantapi.service;
 
 import com.example.restaurantapi.dto.table.ReferenceTable;
@@ -86,9 +85,15 @@ public class TableService {
 
         String primaryKey = (String) table.get("primary_key");
 
-        var primaryKeys = Arrays.stream(primaryKey.split(","))
-                .map(String::trim)
-                .toList();
+        List<String> primaryKeys;
+
+        if (primaryKey == null || primaryKey.isBlank()) {
+            primaryKeys = List.of();
+        } else {
+            primaryKeys = Arrays.stream(primaryKey.split(","))
+                    .map(String::trim)
+                    .toList();
+        }
 
         return new TableInfoResponse(
                 (String) table.get("table_name"),
@@ -124,7 +129,13 @@ public class TableService {
                 );
             }
         } else {
-            columnName = getTableInfo(tableName).primaryKey().getFirst();
+            List<String> primaryKeys = getTableInfo(tableName).primaryKey();
+
+            if (primaryKeys.isEmpty()) {
+                throw new BadRequestException("Cannot sort by default: table does not have a primary key");
+            }
+
+            columnName = primaryKeys.getFirst();
         }
 
         if (direction == null) {
@@ -145,10 +156,7 @@ public class TableService {
     }
 
     @Transactional
-    public Map<String, Object> insertTableRow(
-            String tableName,
-            Map<String, Object> row
-    ) {
+    public Map<String, Object> insertTableRow(String tableName, Map<String, Object> row) {
         checkInsertAccess(tableName);
 
         if (row == null || row.isEmpty()) {
@@ -159,11 +167,7 @@ public class TableService {
     }
 
     @Transactional
-    public Map<String, Object> updateTableRow(
-            String tableName,
-            int id,
-            Map<String, Object> row
-    ) {
+    public Map<String, Object> updateTableRow(String tableName, Map<String, Object> id, Map<String, Object> row) {
         checkUpdateAccess(tableName);
 
         if (row == null || row.isEmpty()) {
@@ -174,7 +178,7 @@ public class TableService {
     }
 
     @Transactional
-    public void deleteTableRow(String tableName, int id) {
+    public void deleteTableRow(String tableName, Map<String, Object> id) {
         checkDeleteAccess(tableName);
 
         tableRepository.deleteTableRow(tableName, id);
@@ -184,9 +188,7 @@ public class TableService {
         UserAccess userAccess = userAccessService.getCurrentUserAccess();
 
         if (!tableAccessPolicy.canRead(userAccess.role(), tableName)) {
-            throw new AccessDeniedException(
-                    "You do not have permission to read this table"
-            );
+            throw new AccessDeniedException("You do not have permission to read this table");
         }
     }
 
@@ -194,9 +196,7 @@ public class TableService {
         UserAccess userAccess = userAccessService.getCurrentUserAccess();
 
         if (!tableAccessPolicy.canInsert(userAccess.role(), tableName)) {
-            throw new AccessDeniedException(
-                    "You do not have permission to create records in this table"
-            );
+            throw new AccessDeniedException("You do not have permission to create records in this table");
         }
     }
 
@@ -204,9 +204,7 @@ public class TableService {
         UserAccess userAccess = userAccessService.getCurrentUserAccess();
 
         if (!tableAccessPolicy.canUpdate(userAccess.role(), tableName)) {
-            throw new AccessDeniedException(
-                    "You do not have permission to update records in this table"
-            );
+            throw new AccessDeniedException("You do not have permission to update records in this table");
         }
     }
 
@@ -214,9 +212,7 @@ public class TableService {
         UserAccess userAccess = userAccessService.getCurrentUserAccess();
 
         if (!tableAccessPolicy.canDelete(userAccess.role(), tableName)) {
-            throw new AccessDeniedException(
-                    "You do not have permission to delete records in this table"
-            );
+            throw new AccessDeniedException("You do not have permission to delete records in this table");
         }
     }
 
@@ -360,7 +356,8 @@ public class TableService {
         }
 
         try {
-            return objectMapper.readValue(json, new TypeReference<>() {});
+            return objectMapper.readValue(json, new TypeReference<>() {
+            });
         } catch (JacksonException exception) {
             throw new IllegalStateException(
                     "Failed to parse enum values",

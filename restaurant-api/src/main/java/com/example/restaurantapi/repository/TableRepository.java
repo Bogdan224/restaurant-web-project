@@ -6,10 +6,14 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Repository
 public class TableRepository {
+    private record WhereClause(
+            String sql,
+            MapSqlParameterSource parameters
+    ) {}
+
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
 
     public TableRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
@@ -243,12 +247,16 @@ public class TableRepository {
             String direction,
             List<TableAttribute> attributes
     ) {
+        if (!checkTableExists(tableName)) {
+            throw new IllegalArgumentException("Table does not exist");
+        }
+
         String tableIdentifier = quoteIdentifier(tableName);
 
         String countSql = """
-            SELECT COUNT(*)
-            FROM public.%s
-            """.formatted(tableIdentifier);
+                SELECT COUNT(*)
+                FROM public.%s
+                """.formatted(tableIdentifier);
 
         Long totalCount = namedParameterJdbcTemplate.queryForObject(countSql, Map.of(), Long.class);
 
@@ -292,9 +300,9 @@ public class TableRepository {
                     .append(quoteIdentifier(displayColumnName));
 
             joinsSql.append("""
-                LEFT JOIN public.%s %s
-                    ON t.%s = %s.%s
-                """.formatted(
+                    LEFT JOIN public.%s %s
+                        ON t.%s = %s.%s
+                    """.formatted(
                     quoteIdentifier(reference.tableName()),
                     alias,
                     quoteIdentifier(attribute.attributeName()),
@@ -303,19 +311,27 @@ public class TableRepository {
             ));
         }
 
+        if (columnName == null
+                || columnName.isBlank()
+                || attributes.stream()
+                .noneMatch(attribute -> attribute.attributeName().equals(columnName)
+        )) {
+            throw new IllegalArgumentException("Column does not exist");
+        }
+
         String sql = """
-            %s
-            FROM public.%s t
-            %s
-            ORDER BY t.%s %s
-            LIMIT :limit
-            OFFSET :offset
-            """.formatted(
+                %s
+                FROM public.%s t
+                %s
+                ORDER BY t.%s %s
+                LIMIT :limit
+                OFFSET :offset
+                """.formatted(
                 selectSql,
                 tableIdentifier,
                 joinsSql,
                 quoteIdentifier(columnName),
-                direction
+                validateSortDirection(direction)
         );
 
         var params = new MapSqlParameterSource()
@@ -336,92 +352,137 @@ public class TableRepository {
             throw new IllegalArgumentException("Table does not exist");
         }
 
-        if (!checkColumnsValid(tableName, row)) {
+        if (row == null || !checkColumnsValid(tableName, row)) {
             throw new IllegalArgumentException("One or more columns do not exist or cannot be inserted");
         }
 
-        var columnTypes = getColumnTypes(tableName);
+        if (row.isEmpty()) {
+            String sql = """
+                    INSERT INTO public.%s
+                    DEFAULT VALUES
+                    RETURNING *
+                    """.formatted(quoteIdentifier(tableName));
 
-        String columnNames = row.keySet().stream()
-                .map(column -> "\"" + column.replace("\"", "\"\"") + "\"")
-                .collect(Collectors.joining(", "));
+            return manageRow(sql, new MapSqlParameterSource());
+        }
 
-        String parameterNames = row.keySet().stream()
-                .map(column -> "CAST(:" + column + " AS " + columnTypes.get(column) + ")")
-                .collect(Collectors.joining(", "));
+        Map<String, String> columnTypes = getColumnTypes(tableName);
+
+        List<String> columns = new ArrayList<>();
+        List<String> values = new ArrayList<>();
+
+        MapSqlParameterSource params = new MapSqlParameterSource();
+
+        int index = 0;
+
+        for (var entry : row.entrySet()) {
+            String column = entry.getKey();
+
+            String columnType = columnTypes.get(column);
+
+            if (columnType == null) {
+                throw new IllegalArgumentException("Column type does not exist");
+            }
+
+            String parameter = "value" + index++;
+
+            columns.add(quoteIdentifier(column));
+
+            values.add("CAST(:" + parameter + " AS " + columnTypes.get(column) + ")");
+
+            params.addValue(parameter, entry.getValue());
+        }
 
         String sql = """
-                INSERT INTO public."%s" (%s)
+                INSERT INTO public.%s (%s)
                 VALUES (%s)
                 RETURNING *
                 """.formatted(
-                tableName.replace("\"", "\"\""),
-                columnNames,
-                parameterNames);
-
-        var params = new MapSqlParameterSource();
-        row.forEach(params::addValue);
+                quoteIdentifier(tableName),
+                String.join(", ", columns),
+                String.join(", ", values)
+        );
 
         return manageRow(sql, params);
     }
 
-    public Map<String, Object> updateTableRow(String tableName, int id, Map<String, Object> row) {
-        if (!checkTableExists(tableName)) {
-            throw new IllegalArgumentException("Table does not exist");
+    public Map<String, Object> updateTableRow(
+            String tableName,
+            Map<String, Object> primaryKeyValues,
+            Map<String, Object> row
+    ) {
+        if (row == null || row.isEmpty() || !checkColumnsValid(tableName, row)) {
+            throw new IllegalArgumentException("One or more columns do not exist or cannot be updated");
         }
 
-        if (!checkColumnsValid(tableName, row)) {
-            throw new IllegalArgumentException("One or more columns do not exist or cannot be inserted");
+        WhereClause where = buildPrimaryKeyWhere(tableName, primaryKeyValues);
+
+        if (row.keySet().stream().anyMatch(primaryKeyValues.keySet()::contains)) {
+            throw new IllegalArgumentException("Primary key columns cannot be updated");
         }
 
-        if (!checkRowExists(tableName, id)) {
+        Map<String, String> columnTypes = getColumnTypes(tableName);
+
+        List<String> assignments = new ArrayList<>();
+        MapSqlParameterSource params = where.parameters();
+
+        int index = 0;
+
+        for (var entry : row.entrySet()) {
+            String column = entry.getKey();
+            String columnType = columnTypes.get(column);
+
+            if (columnType == null) {
+                throw new IllegalArgumentException("Column type does not exist");
+            }
+
+            String parameter = "value" + index++;
+
+            assignments.add(quoteIdentifier(column) + " = CAST(:" + parameter + " AS " + columnType + ")");
+
+            params.addValue(parameter, entry.getValue());
+        }
+
+        String sql = """
+            UPDATE public.%s
+            SET %s
+            WHERE %s
+            RETURNING *
+            """.formatted(
+                quoteIdentifier(tableName),
+                String.join(", ", assignments),
+                where.sql()
+        );
+
+        List<Map<String, Object>> result = namedParameterJdbcTemplate.queryForList(sql, params);
+
+        if (result.isEmpty()) {
             throw new IllegalArgumentException("Row does not exist");
         }
 
-        var columnTypes = getColumnTypes(tableName);
-
-        String setClause = row.keySet().stream()
-                .map(column -> "\"" + column.replace("\"", "\"\"")
-                        + "\" = CAST(:" + column + " AS "
-                        + columnTypes.get(column) + ")")
-                .collect(Collectors.joining(", "));
-
-        String sql = """
-                UPDATE public."%s"
-                SET %s
-                WHERE id = :id
-                RETURNING *
-                """.formatted(
-                tableName.replace("\"", "\"\""),
-                setClause);
-
-        var params = new MapSqlParameterSource()
-                .addValue("id", id);
-
-        row.forEach(params::addValue);
-
-        return manageRow(sql, params);
+        return result.getFirst();
     }
 
-    public void deleteTableRow(String tableName, int id) {
-        if (!checkTableExists(tableName)) {
-            throw new IllegalArgumentException("Table does not exist");
-        }
-
-        if (!checkRowExists(tableName, id)) {
-            throw new IllegalArgumentException("Row does not exist");
-        }
+    public void deleteTableRow(String tableName, Map<String, Object> primaryKeyValues) {
+        WhereClause where = buildPrimaryKeyWhere(tableName, primaryKeyValues);
 
         String sql = """
-                DELETE
-                FROM public."%s"
-                WHERE id = :id
-                """.formatted(tableName.replace("\"", "\"\""));
+            DELETE
+            FROM public.%s
+            WHERE %s
+            """.formatted(
+                quoteIdentifier(tableName),
+                where.sql()
+        );
 
-        var params = new MapSqlParameterSource()
-                .addValue("id", id);
+        int affectedRows = namedParameterJdbcTemplate.update(
+                sql,
+                where.parameters()
+        );
 
-        namedParameterJdbcTemplate.update(sql, params);
+        if (affectedRows == 0) {
+            throw new IllegalArgumentException("Row does not exist");
+        }
     }
 
     private Map<String, Object> manageRow(String sql, MapSqlParameterSource params) {
@@ -438,27 +499,35 @@ public class TableRepository {
     }
 
     private Map<String, String> getColumnTypes(String tableName) {
-        String columnTypesSql = """
-                SELECT column_name, udt_name
+        String sql = """
+                SELECT
+                    column_name,
+                    udt_schema,
+                    udt_name
                 FROM information_schema.columns
                 WHERE table_schema = 'public'
-                  AND table_name = :tableName;
+                    AND table_name = :tableName
                 """;
 
-        var params = new MapSqlParameterSource()
-                .addValue("tableName", tableName);
+        return namedParameterJdbcTemplate.query(
+                sql,
+                Map.of("tableName", tableName),
+                resultSet -> {
+                    Map<String, String> result = new HashMap<>();
 
-        return namedParameterJdbcTemplate.query(columnTypesSql, params, resultSet -> {
-            Map<String, String> result = new HashMap<>();
+                    while (resultSet.next()) {
+                        String columnName = resultSet.getString("column_name");
+                        String typeSchema = resultSet.getString("udt_schema");
+                        String typeName = resultSet.getString("udt_name");
 
-            while (resultSet.next()) {
-                result.put(
-                        resultSet.getString("column_name"),
-                        resultSet.getString("udt_name"));
-            }
+                        String qualifiedType = quoteIdentifier(typeSchema) + "." + quoteIdentifier(typeName);
 
-            return result;
-        });
+                        result.put(columnName, qualifiedType);
+                    }
+
+                    return result;
+                }
+        );
     }
 
     private String quoteIdentifier(String identifier) {
@@ -505,23 +574,60 @@ public class TableRepository {
         return validColumns.containsAll(row.keySet());
     }
 
-    private boolean checkRowExists(String tableName, int id) {
-        String rowCheckSql = """
-                SELECT EXISTS(
-                    SELECT 1 FROM public."%s"
-                    WHERE id = :id
-                )
-                """.formatted(tableName.replace("\"", "\"\""));
-
-        Boolean rowExists = namedParameterJdbcTemplate.queryForObject(
-                rowCheckSql,
-                Map.of("id", id),
-                Boolean.class);
-
-        if (rowExists == null) {
-            return false;
+    private String validateSortDirection(String direction) {
+        if (direction == null) {
+            return "ASC";
         }
 
-        return rowExists;
+        return switch (direction.toUpperCase(Locale.ROOT)) {
+            case "ASC" -> "ASC";
+            case "DESC" -> "DESC";
+            default -> throw new IllegalArgumentException(
+                    "Invalid sort direction"
+            );
+        };
+    }
+
+    private List<String> getPrimaryKeyColumns(String tableName) {
+        return getTableAttributes(tableName).stream()
+                .filter(attribute -> Boolean.TRUE.equals(attribute.get("primary_key")))
+                .map(attribute -> (String) attribute.get("attribute_name"))
+                .toList();
+    }
+
+    private WhereClause buildPrimaryKeyWhere(String tableName, Map<String, Object> primaryKeyValues) {
+        if (!checkTableExists(tableName)) {
+            throw new IllegalArgumentException("Table does not exist");
+        }
+
+        List<String> primaryKeyColumns = getPrimaryKeyColumns(tableName);
+
+        if (primaryKeyColumns.isEmpty()) {
+            throw new IllegalArgumentException("Table does not have a primary key");
+        }
+
+        if (primaryKeyValues == null
+                || !primaryKeyValues.keySet().equals(Set.copyOf(primaryKeyColumns))) {
+            throw new IllegalArgumentException("Invalid primary key values");
+        }
+
+        List<String> conditions = new ArrayList<>();
+        MapSqlParameterSource parameters = new MapSqlParameterSource();
+
+        for (int i = 0; i < primaryKeyColumns.size(); i++) {
+            String column = primaryKeyColumns.get(i);
+            String parameter = "pk" + i;
+
+            Object value = primaryKeyValues.get(column);
+
+            if (value == null) {
+                throw new IllegalArgumentException("Primary key value cannot be null");
+            }
+
+            conditions.add(quoteIdentifier(column) + " = :" + parameter);
+            parameters.addValue(parameter, value);
+        }
+
+        return new WhereClause(String.join(" AND ", conditions), parameters);
     }
 }

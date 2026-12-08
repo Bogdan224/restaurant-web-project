@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import DataTable from '../../components/DataTable/DataTable';
@@ -28,9 +29,12 @@ function TablePage({ table }) {
     const [editorError, setEditorError] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
 
+    // All primary key columns.
     const primaryKey = Array.isArray(tableInfo?.primaryKey)
-        ? tableInfo.primaryKey[0] ?? 'id'
-        : tableInfo?.primaryKey ?? 'id';
+        ? tableInfo.primaryKey
+        : tableInfo?.primaryKey
+            ? [tableInfo.primaryKey]
+            : [];
 
     // Load detailed table information.
     useEffect(() => {
@@ -109,6 +113,27 @@ function TablePage({ table }) {
         sortConfig.direction,
     ]);
 
+    // Build an object containing all primary key values.
+    const getPrimaryKeyValues = (row) => {
+        if (!primaryKey.length) {
+            throw new Error('Table does not have a primary key');
+        }
+
+        return Object.fromEntries(
+            primaryKey.map((columnName) => {
+                const value = row[columnName];
+
+                if (value === null || value === undefined) {
+                    throw new Error(
+                        `Primary key column "${columnName}" has no value`
+                    );
+                }
+
+                return [columnName, value];
+            })
+        );
+    };
+
     const handleSort = (columnName) => {
         setPage(0);
 
@@ -150,13 +175,29 @@ function TablePage({ table }) {
 
         try {
             if (editingRow) {
+                const primaryKeyValues =
+                    getPrimaryKeyValues(editingRow);
+
+                // Primary key columns cannot be changed.
+                const values = Object.fromEntries(
+                    Object.entries(rowData).filter(
+                        ([columnName]) =>
+                            !primaryKey.includes(columnName)
+                    )
+                );
+
                 await api.updateTableRow(
                     table.tableName,
-                    editingRow[primaryKey],
-                    rowData
+                    {
+                        primaryKey: primaryKeyValues,
+                        values,
+                    }
                 );
             } else {
-                await api.createTableRow(table.tableName, rowData);
+                await api.createTableRow(
+                    table.tableName,
+                    rowData
+                );
             }
 
             setIsEditorOpen(false);
@@ -170,18 +211,20 @@ function TablePage({ table }) {
     };
 
     const handleDelete = async (row) => {
-        const id = row[primaryKey];
-
-        const confirmed = window.confirm(
-            `Удалить запись?`
-        );
+        const confirmed = window.confirm('Удалить запись?');
 
         if (!confirmed) {
             return;
         }
 
         try {
-            await api.deleteTableRow(table.tableName, id);
+            const primaryKeyValues = getPrimaryKeyValues(row);
+
+            await api.deleteTableRow(
+                table.tableName,
+                primaryKeyValues
+            );
+
             setRefreshKey((previous) => previous + 1);
         } catch (err) {
             setError(err.message);
@@ -233,7 +276,9 @@ function TablePage({ table }) {
                     <button
                         type="button"
                         disabled={page === 0}
-                        onClick={() => setPage((current) => current - 1)}
+                        onClick={() =>
+                            setPage((current) => current - 1)
+                        }
                         title="Предыдущая страница"
                         aria-label="Предыдущая страница"
                     >
@@ -245,7 +290,9 @@ function TablePage({ table }) {
                     <button
                         type="button"
                         disabled={page >= totalPages - 1}
-                        onClick={() => setPage((current) => current + 1)}
+                        onClick={() =>
+                            setPage((current) => current + 1)
+                        }
                         title="Следующая страница"
                         aria-label="Следующая страница"
                     >
@@ -269,7 +316,7 @@ function TablePage({ table }) {
                     columns={tableInfo.attributes ?? []}
                     rows={rows}
                     rawRows={rows}
-                    primaryKey={tableInfo.primaryKey}
+                    primaryKey={primaryKey}
                     sortConfig={sortConfig}
                     onSort={handleSort}
                     onEdit={openEditEditor}

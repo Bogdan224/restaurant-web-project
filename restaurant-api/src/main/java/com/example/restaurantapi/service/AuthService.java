@@ -1,10 +1,11 @@
-package com.example.restaurantapi.auth;
+package com.example.restaurantapi.service;
 
-import com.example.restaurantapi.auth.dto.LoginRequest;
-import com.example.restaurantapi.auth.dto.LoginResponse;
+import com.example.restaurantapi.dto.auth.LoginRequest;
+import com.example.restaurantapi.dto.auth.LoginResponse;
 import com.example.restaurantapi.security.JwtService;
 
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -27,6 +28,10 @@ public class AuthService {
         );
 
         UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+
+        if (userDetails == null) {
+            throw new BadCredentialsException("Invalid username or password");
+        }
 
         String token = jwtService.generateToken(userDetails);
 

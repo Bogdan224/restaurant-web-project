@@ -1,8 +1,9 @@
-package com.example.restaurantapi.auth;
+package com.example.restaurantapi.controller;
 
-import com.example.restaurantapi.auth.dto.LoginRequest;
-import com.example.restaurantapi.auth.dto.LoginResponse;
+import com.example.restaurantapi.dto.auth.LoginRequest;
+import com.example.restaurantapi.dto.auth.LoginResponse;
 
+import com.example.restaurantapi.service.AuthService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

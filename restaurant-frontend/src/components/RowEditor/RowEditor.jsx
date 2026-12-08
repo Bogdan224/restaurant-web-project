@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import './RowEditor.css';
@@ -78,9 +79,15 @@ function RowEditor({
 
     const isEditing = row !== null;
 
-    const visibleColumns = columns.filter(
-        (column) => !hasFlag(column, FIELD_FLAGS.GENERATED)
-    );
+    // Не отображаем генерируемые поля.
+    // При редактировании также скрываем все столбцы первичного ключа.
+    const visibleColumns = columns.filter((column) => {
+        if (hasFlag(column, FIELD_FLAGS.GENERATED)) {
+            return false;
+        }
+
+        return !(isEditing && hasFlag(column, FIELD_FLAGS.PRIMARY_KEY));
+    });
 
     // Загрузка справочников для выпадающих списков.
     useEffect(() => {
@@ -161,8 +168,6 @@ function RowEditor({
         const value = formData[name] ?? '';
         const editorType = getInputType(column);
         const required = hasFlag(column, FIELD_FLAGS.NOT_NULL);
-        const disabled =
-            isEditing && hasFlag(column, FIELD_FLAGS.PRIMARY_KEY);
 
         if (editorType === 'REFERENCE') {
             const options = lookupMaps[name];
@@ -175,7 +180,7 @@ function RowEditor({
                     id={name}
                     value={value === null ? '' : String(value)}
                     required={required}
-                    disabled={disabled || lookupsLoading}
+                    disabled={lookupsLoading}
                     onChange={(event) =>
                         handleChange(name, event.target.value)
                     }
@@ -203,7 +208,6 @@ function RowEditor({
                     id={name}
                     value={value}
                     required={required}
-                    disabled={disabled}
                     onChange={(event) =>
                         handleChange(name, event.target.value)
                     }
@@ -228,7 +232,6 @@ function RowEditor({
                     id={name}
                     type="checkbox"
                     checked={value === true || value === 'true'}
-                    disabled={disabled}
                     onChange={(event) =>
                         handleChange(name, event.target.checked)
                     }
@@ -250,7 +253,6 @@ function RowEditor({
                 type={inputType}
                 value={value}
                 required={required}
-                disabled={disabled}
                 onChange={(event) =>
                     handleChange(name, event.target.value)
                 }

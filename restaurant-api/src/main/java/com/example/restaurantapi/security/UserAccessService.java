@@ -1,4 +1,3 @@
-
 package com.example.restaurantapi.security;
 
 import org.springframework.dao.EmptyResultDataAccessException;

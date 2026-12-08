@@ -6,16 +6,23 @@ import org.springframework.stereotype.Repository;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
 public class DatabaseTypeRepository {
     private final NamedParameterJdbcTemplate namedParameterJdbcTemplate;
+
+    private final Map<String, DatabaseTypeResponse> typeCache = new ConcurrentHashMap<>();
 
     public DatabaseTypeRepository(NamedParameterJdbcTemplate namedParameterJdbcTemplate) {
         this.namedParameterJdbcTemplate = namedParameterJdbcTemplate;
     }
 
     public DatabaseTypeResponse tryGetDatabaseType(String typeName) {
+        return typeCache.computeIfAbsent(typeName, this::loadDatabaseType);
+    }
+
+    public DatabaseTypeResponse loadDatabaseType(String typeName) {
         String sql = """
                 SELECT
                     t.typname,
@@ -32,9 +39,13 @@ public class DatabaseTypeRepository {
         var rows = namedParameterJdbcTemplate.query(
                 sql,
                 Map.of("typeName", typeName),
-                (resultSet, rowNum) -> new TypeRow(resultSet.getString("typname"),
-                        resultSet.getString("typtype"),
-                        resultSet.getString("enumlabel"))
+                (resultSet, rowNum) ->
+                        new TypeRow(
+                                resultSet.getString("typname"),
+                                resultSet.getString("typtype"),
+                                resultSet.getString("enumlabel")
+                        )
+
         );
 
         if (rows.isEmpty()) {
@@ -51,9 +62,14 @@ public class DatabaseTypeRepository {
         return new DatabaseTypeResponse(typeName, isEnum, values);
     }
 
+    public void clearCache() {
+        typeCache.clear();
+    }
+
     private record TypeRow(
             String typeName,
             String typeKind,
             String enumValue
-    ) {}
+    ) {
+    }
 }
