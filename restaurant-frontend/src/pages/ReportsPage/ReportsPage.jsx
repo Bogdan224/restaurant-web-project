@@ -91,7 +91,7 @@ function ReportsPage() {
         event.preventDefault();
 
         if (!sql.trim()) {
-            setError('SQL query must not be empty.');
+            setError('SQL запрос не должен быть пустым.');
             return;
         }
 

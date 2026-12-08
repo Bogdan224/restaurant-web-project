@@ -1,4 +1,3 @@
-
 import { useEffect, useRef, useState } from 'react';
 import './Sidebar.css';
 
@@ -124,19 +123,19 @@ function Sidebar({
         { id: 'about', label: 'О программе' },
     ];
 
-    const otherItems = [
+    const settingsItems = [
         { id: 'settings', label: 'Настройки' },
         { id: 'change-password', label: 'Сменить пароль' },
     ];
 
     return (
-        <header className="sidebar">
+        <header className="sidebar" ref={dropdownRef}>
             <div className="sidebar-logo">
                 <div className="sidebar-logo-icon">R</div>
-                <span>Ресторан</span>
+                <span></span>
             </div>
 
-            <nav className="sidebar-content" ref={dropdownRef}>
+            <nav className="sidebar-content">
                 <button
                     type="button"
                     className="sidebar-nav-button"
@@ -174,13 +173,6 @@ function Sidebar({
                         renderDropdown('help', helpItems)}
                 </div>
 
-                <div className="sidebar-group">
-                    {renderMenuButton('Разное', 'other')}
-
-                    {expandedMenu === 'other' &&
-                        renderDropdown('other', otherItems)}
-                </div>
-
                 <button
                     type="button"
                     className="sidebar-nav-button"
@@ -190,29 +182,38 @@ function Sidebar({
                 </button>
             </nav>
 
-            <button
-                type="button"
-                className="sidebar-logout-button"
-                onClick={onLogout}
-                title="Выйти"
-                aria-label="Выйти"
-            >
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+            <div className="sidebar-actions">
+                <div className="sidebar-settings-container">
+                    {expandedMenu === 'settings' && (
+                        <div className="sidebar-settings-dropdown">
+                            {renderDropdown('other', settingsItems)}
+                        </div>
+                    )}
+
+                    <button
+                        type="button"
+                        className={`sidebar-icon-button ${
+                            expandedMenu === 'settings' ? 'active' : ''
+                        }`}
+                        onClick={() => toggleMenu('settings')}
+                        title="Разное"
+                        aria-label="Разное"
+                        aria-expanded={expandedMenu === 'settings'}
+                    >
+                        <span className="material-symbols-outlined">settings</span>
+                    </button>
+                </div>
+
+                <button
+                    type="button"
+                    className="sidebar-logout-button"
+                    onClick={onLogout}
+                    title="Выйти"
+                    aria-label="Выйти"
                 >
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                    <polyline points="16 17 21 12 16 7" />
-                    <line x1="21" y1="12" x2="9" y2="12" />
-                </svg>
-            </button>
+                    <span className="material-symbols-outlined">logout</span>
+                </button>
+            </div>
         </header>
     );
 }

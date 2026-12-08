@@ -326,7 +326,6 @@ function TablePage({ table }) {
             {isEditorOpen && (
                 <div
                     className="modal-overlay"
-                    onClick={closeEditor}
                 >
                     <div
                         className="modal-content"

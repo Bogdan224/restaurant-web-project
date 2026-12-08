@@ -4,6 +4,8 @@ import Sidebar from './components/Sidebar/Sidebar';
 import TablePage from './pages/TablePage/TablePage';
 import LoginPage from './pages/LoginPage/LoginPage';
 import ReportsPage from './pages/ReportsPage/ReportsPage';
+import HelpPage from './pages/HelpPage/HelpPage';
+import HomePage from './pages/HomePage/HomePage';
 import './App.css';
 
 function App() {
@@ -21,6 +23,8 @@ function App() {
         section: 'home',
         item: null,
     });
+
+    const [recentTables, setRecentTables] = useState([]);
 
     useEffect(() => {
         api.setUnauthorizedHandler(() => {
@@ -94,6 +98,13 @@ function App() {
     };
 
     const handleSelectTable = (table) => {
+        setRecentTables(previous => [
+            table,
+            ...previous.filter(
+                item => item.tableName !== table.tableName
+            ),
+        ].slice(0, 4));
+
         setSelectedTable(table);
         setCurrentPage({
             section: 'table',
@@ -136,9 +147,12 @@ function App() {
         switch (currentPage.section) {
             case 'home':
                 return (
-                    <div className="app-placeholder">
-                        Добро пожаловать в систему управления рестораном
-                    </div>
+                    <HomePage
+                        tables={tables}
+                        recentTables={recentTables}
+                        onSelectTable={handleSelectTable}
+                        onNavigate={handleNavigate}
+                    />
                 );
 
             case 'analytics':
@@ -152,11 +166,7 @@ function App() {
                 return <ReportsPage />;
 
             case 'help':
-                return (
-                    <div className="app-placeholder">
-                        Раздел «Справка»: {currentPage.item}
-                    </div>
-                );
+                return <HelpPage documentId={currentPage.item} />;
 
             case 'other':
                 return (
