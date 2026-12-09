@@ -1,4 +1,3 @@
-
 import './DataTable.css';
 import { getDisplayColumnName } from '../../utils/tableDisplayer.js';
 
@@ -50,6 +49,7 @@ function DataTable({
                        onSort,
                        onEdit,
                        onDelete,
+                       highlightQuery = '',
                    }) {
     const hasEditableColumns = columns.some(
         (column) =>
@@ -115,7 +115,9 @@ function DataTable({
                             colSpan={columns.length + 1}
                             className="data-table-empty"
                         >
-                            Нет записей
+                            {highlightQuery
+                                ? 'Совпадений не найдено'
+                                : 'Нет записей'}
                         </td>
                     </tr>
                 ) : (
@@ -128,7 +130,14 @@ function DataTable({
                         );
 
                         return (
-                            <tr key={rowKey}>
+                            <tr
+                                key={rowKey}
+                                className={
+                                    highlightQuery
+                                        ? 'data-table-row-highlighted'
+                                        : ''
+                                }
+                            >
                                 {columns.map((column) => (
                                     <td key={column.attributeName}>
                                         {formatValue(
@@ -145,9 +154,9 @@ function DataTable({
                                             onClick={() => onEdit(originalRow)}
                                             title="Редактировать"
                                         >
-                                            <span className="material-symbols-outlined">
-                                                edit
-                                            </span>
+                                                <span className="material-symbols-outlined">
+                                                    edit
+                                                </span>
                                         </button>
                                     )}
 

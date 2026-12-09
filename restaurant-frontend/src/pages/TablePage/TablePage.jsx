@@ -18,6 +18,10 @@ function TablePage({ table }) {
         direction: 'ASC',
     });
 
+    const [searchInput, setSearchInput] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState([]);
+
     const [infoLoading, setInfoLoading] = useState(true);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -28,7 +32,6 @@ function TablePage({ table }) {
     const [editorError, setEditorError] = useState('');
     const [refreshKey, setRefreshKey] = useState(0);
 
-    // All primary key columns.
     const primaryKey = Array.isArray(tableInfo?.primaryKey)
         ? tableInfo.primaryKey
         : tableInfo?.primaryKey
@@ -67,8 +70,12 @@ function TablePage({ table }) {
         };
     }, [table.tableName]);
 
-    // Load rows using server-side sorting and pagination.
+    // Load the current page when search is inactive.
     useEffect(() => {
+        if (searchQuery) {
+            return;
+        }
+
         let cancelled = false;
 
         const loadRows = async () => {
@@ -110,6 +117,94 @@ function TablePage({ table }) {
         refreshKey,
         sortConfig.columnName,
         sortConfig.direction,
+        searchQuery,
+    ]);
+
+    // Search through all rows of the table.
+    useEffect(() => {
+        if (!searchQuery) {
+            setSearchResults([]);
+            return;
+        }
+
+        let cancelled = false;
+
+        const searchAllRows = async () => {
+            try {
+                setLoading(true);
+                setError('');
+
+                const firstPage = await api.getTableRows(
+                    table.tableName,
+                    PAGE_SIZE,
+                    0,
+                    sortConfig.columnName,
+                    sortConfig.direction
+                );
+
+                const allRows = [...(firstPage.rows ?? [])];
+                const count = firstPage.totalCount ?? 0;
+
+                for (
+                    let offset = PAGE_SIZE;
+                    offset < count;
+                    offset += PAGE_SIZE
+                ) {
+                    const data = await api.getTableRows(
+                        table.tableName,
+                        PAGE_SIZE,
+                        offset,
+                        sortConfig.columnName,
+                        sortConfig.direction
+                    );
+
+                    allRows.push(...(data.rows ?? []));
+                }
+
+                const normalizedQuery = searchQuery.toLocaleLowerCase();
+
+                const filteredRows = allRows.filter((row) =>
+                    Object.values(row).some((value) => {
+                        if (value === null || value === undefined) {
+                            return false;
+                        }
+
+                        const text = typeof value === 'object'
+                            ? JSON.stringify(value)
+                            : String(value);
+
+                        return text
+                            .toLocaleLowerCase()
+                            .includes(normalizedQuery);
+                    })
+                );
+
+                if (!cancelled) {
+                    setSearchResults(filteredRows);
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setError(err.message);
+                    setSearchResults([]);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        searchAllRows();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [
+        table.tableName,
+        searchQuery,
+        sortConfig.columnName,
+        sortConfig.direction,
+        refreshKey,
     ]);
 
     // Build an object containing all primary key values.
@@ -131,6 +226,21 @@ function TablePage({ table }) {
                 return [columnName, value];
             })
         );
+    };
+
+    const handleSearch = (event) => {
+        event.preventDefault();
+
+        setPage(0);
+        setSearchQuery(searchInput.trim());
+    };
+
+    const handleClearSearch = () => {
+        setSearchInput('');
+        setSearchQuery('');
+        setSearchResults([]);
+        setPage(0);
+        setError('');
     };
 
     const handleSort = (columnName) => {
@@ -177,7 +287,6 @@ function TablePage({ table }) {
                 const primaryKeyValues =
                     getPrimaryKeyValues(editingRow);
 
-                // Primary key columns cannot be changed.
                 const values = Object.fromEntries(
                     Object.entries(rowData).filter(
                         ([columnName]) =>
@@ -230,10 +339,21 @@ function TablePage({ table }) {
         }
     };
 
+    const displayedCount = searchQuery
+        ? searchResults.length
+        : totalCount;
+
     const totalPages = Math.max(
         1,
-        Math.ceil(totalCount / PAGE_SIZE)
+        Math.ceil(displayedCount / PAGE_SIZE)
     );
+
+    const displayedRows = searchQuery
+        ? searchResults.slice(
+            page * PAGE_SIZE,
+            (page + 1) * PAGE_SIZE
+        )
+        : rows;
 
     const isPageLoading = infoLoading || loading;
 
@@ -267,6 +387,52 @@ function TablePage({ table }) {
                 </button>
             </div>
 
+            <form
+                className="table-search"
+                onSubmit={handleSearch}
+            >
+                <div className="table-search-input-wrapper">
+                    <span className="material-symbols-outlined">
+                        search
+                    </span>
+
+                    <input
+                        type="text"
+                        value={searchInput}
+                        onChange={(event) =>
+                            setSearchInput(event.target.value)
+                        }
+                        placeholder="Поиск по таблице..."
+                        aria-label="Поиск по таблице"
+                    />
+                </div>
+
+                <button
+                    type="submit"
+                    className="table-search-button"
+                    disabled={loading || !searchInput.trim()}
+                >
+                    Найти
+                </button>
+
+                {searchQuery && (
+                    <button
+                        type="button"
+                        className="table-search-clear"
+                        onClick={handleClearSearch}
+                        disabled={loading}
+                    >
+                        Очистить
+                    </button>
+                )}
+            </form>
+
+            {searchQuery && !loading && !error && (
+                <div className="table-search-info">
+                    Найдено записей: {searchResults.length}
+                </div>
+            )}
+
             <div className="table-pagination">
                 <span>
                     Страница {page + 1} из {totalPages}
@@ -275,7 +441,7 @@ function TablePage({ table }) {
                 <div className="table-pagination-buttons">
                     <button
                         type="button"
-                        disabled={page === 0}
+                        disabled={page === 0 || isPageLoading}
                         onClick={() =>
                             setPage((current) => current - 1)
                         }
@@ -289,7 +455,10 @@ function TablePage({ table }) {
 
                     <button
                         type="button"
-                        disabled={page >= totalPages - 1}
+                        disabled={
+                            page >= totalPages - 1 ||
+                            isPageLoading
+                        }
                         onClick={() =>
                             setPage((current) => current + 1)
                         }
@@ -305,7 +474,9 @@ function TablePage({ table }) {
 
             {isPageLoading ? (
                 <div className="table-page-message">
-                    Загрузка записей...
+                    {searchQuery
+                        ? 'Поиск по всей таблице...'
+                        : 'Загрузка записей...'}
                 </div>
             ) : error ? (
                 <div className="table-page-error">
@@ -313,21 +484,20 @@ function TablePage({ table }) {
                 </div>
             ) : (
                 <DataTable
-                    columns={tableInfo.attributes ?? []}
-                    rows={rows}
-                    rawRows={rows}
+                    columns={tableInfo?.attributes ?? []}
+                    rows={displayedRows}
+                    rawRows={displayedRows}
                     primaryKey={primaryKey}
                     sortConfig={sortConfig}
                     onSort={handleSort}
                     onEdit={openEditEditor}
                     onDelete={handleDelete}
+                    highlightQuery={searchQuery}
                 />
             )}
 
             {isEditorOpen && (
-                <div
-                    className="modal-overlay"
-                >
+                <div className="modal-overlay">
                     <div
                         className="modal-content"
                         onClick={(event) => event.stopPropagation()}
